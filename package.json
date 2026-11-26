@@ -20,7 +20,7 @@
     "dev:api": "pnpm --filter @webhook-lab/api dev",
     "dev:worker": "pnpm --filter @webhook-lab/worker dev",
     "bootstrap": "test -f .env || cp .env.example .env; docker compose up -d --wait && pnpm --filter @webhook-lab/db migrate",
-    "seed": "pnpm --filter @webhook-lab/api seed",
+    "seed": "tsx --env-file=.env apps/api/src/scripts/seed.ts",
     "receiver": "tsx tests/e2e/receiver.ts",
     "dev:web": "pnpm --filter @webhook-lab/web dev",
     "dev": "sh -c 'trap \"kill 0\" EXIT; pnpm dev:api & pnpm dev:worker & pnpm dev:web & pnpm receiver & wait'"
