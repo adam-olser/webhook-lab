@@ -1,0 +1,122 @@
+import js from '@eslint/js';
+import vitest from '@vitest/eslint-plugin';
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      'node_modules/**',
+      'docs/**',
+      '.dependency-cruiser.cjs',
+    ],
+  },
+  js.configs.recommended,
+  tseslint.configs.strictTypeChecked,
+  tseslint.configs.stylisticTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        projectService: { allowDefaultProject: ['*.config.ts', '*.config.js', '*.cjs'] },
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/consistent-type-assertions': [
+        'error',
+        { assertionStyle: 'as', objectLiteralTypeAssertions: 'never' },
+      ],
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        { 'ts-expect-error': 'allow-with-description' },
+      ],
+      '@typescript-eslint/prefer-readonly': 'error',
+      '@typescript-eslint/restrict-template-expressions': 'error',
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'TSEnumDeclaration', message: 'Use as-const objects or unions (T8).' },
+        {
+          selector: 'ExportDefaultDeclaration',
+          message: 'No default exports (config files excepted).',
+        },
+      ],
+      'max-lines': ['warn', 300],
+      'no-warning-comments': ['error', { terms: ['todo'], location: 'start' }],
+    },
+  },
+  {
+    // Rule 2: the domain is pure.
+    files: ['packages/core/src/**/domain/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-globals': ['error', 'Date', 'process', 'console', 'fetch'],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[object.name='Math'][property.name='random']",
+          message: 'Inject Random.',
+        },
+        { selector: "MemberExpression[object.name='Date']", message: 'Inject Clock.' },
+        { selector: 'TSEnumDeclaration', message: 'Use as-const objects or unions (T8).' },
+        {
+          selector: 'ExportDefaultDeclaration',
+          message: 'No default exports (config files excepted).',
+        },
+      ],
+    },
+  },
+  {
+    // Rule 17: process.env is read only in shared/config.
+    files: ['**/*.ts'],
+    ignores: ['packages/core/src/shared/config.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'process', property: 'env', message: 'Use loadConfig() (rules §3.17).' },
+      ],
+    },
+  },
+  {
+    // Rule 16: outbound HTTP only through apps/worker/src/http.
+    files: ['**/*.ts'],
+    ignores: ['apps/worker/src/http/**', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: ['undici', 'node:http', 'node:https', 'http', 'https'].map((name) => ({
+            name,
+            message: 'Outbound HTTP goes through apps/worker/src/http (rules §3.16).',
+          })),
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Outbound HTTP goes through apps/worker/src/http.' },
+      ],
+    },
+  },
+  {
+    files: ['**/*.test.ts'],
+    ...vitest.configs.recommended,
+    rules: {
+      ...vitest.configs.recommended.rules,
+      'vitest/no-focused-tests': 'error',
+      'vitest/no-disabled-tests': 'error',
+    },
+  },
+  {
+    files: ['**/*.config.{js,ts}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'TSEnumDeclaration', message: 'Use as-const objects or unions (T8).' },
+      ],
+    },
+  },
+);

@@ -1,0 +1,11 @@
+{
+  "name": "@webhook-lab/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/worker.ts"
+  },
+  "dependencies": {
+    "@webhook-lab/core": "workspace:*"
+  }
+}

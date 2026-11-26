@@ -1,0 +1,18 @@
+{
+  "name": "@webhook-lab/db",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/postgres.ts"
+  },
+  "dependencies": {
+    "@webhook-lab/core": "workspace:*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
+  }
+}

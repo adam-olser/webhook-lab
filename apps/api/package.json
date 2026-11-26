@@ -1,0 +1,13 @@
+{
+  "name": "@webhook-lab/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts"
+  },
+  "dependencies": {
+    "@webhook-lab/core": "workspace:*",
+    "@webhook-lab/db": "workspace:*",
+    "fastify": "^5.12.8"
+  }
+}

@@ -1,0 +1,20 @@
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
+pre-commit:
+  parallel: true
+  commands:
+    eslint:
+      glob: '*.{ts,js}'
+      run: pnpm exec eslint --fix --max-warnings 0 {staged_files}
+      stage_fixed: true
+    prettier:
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    gitleaks:
+      run: command -v gitleaks >/dev/null && gitleaks protect --staged || echo "gitleaks not installed, CI will scan"
+pre-push:
+  commands:
+    check:
+      run: pnpm check

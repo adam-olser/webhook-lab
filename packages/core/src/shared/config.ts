@@ -1,0 +1,36 @@
+import { z } from 'zod';
+
+const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+    METRICS_PORT: z.coerce.number().int().positive().default(9100),
+    DATABASE_URL: z.url(),
+    REDIS_URL: z.url(),
+    API_KEY_HASH_SECRET: z.string().min(32),
+    ENCRYPTION_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
+    ENCRYPTION_KEY_VERSION: z.string().default('v1'),
+    LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+    INGRESS_BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1_048_576),
+    DELIVERY_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+    DELIVERY_MAX_ATTEMPTS: z.coerce.number().int().positive().default(8),
+    RETRY_BASE_MS: z.coerce.number().int().positive().default(30_000),
+    RETRY_AFTER_MAX_MS: z.coerce.number().int().positive().default(3_600_000),
+    RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+    ALLOW_PRIVATE_DESTINATIONS: bool.default(false),
+  })
+  .refine((c) => !(c.NODE_ENV === 'production' && c.ALLOW_PRIVATE_DESTINATIONS), {
+    path: ['ALLOW_PRIVATE_DESTINATIONS'],
+    error: 'ALLOW_PRIVATE_DESTINATIONS is refused when NODE_ENV=production',
+  });
+
+export type Config = z.infer<typeof schema>;
+
+/** The only place `process.env` is read (rules §3.17). Throws on invalid input. */
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  return schema.parse(env);
+}
