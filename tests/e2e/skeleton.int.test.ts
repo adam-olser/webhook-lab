@@ -1,14 +1,18 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { encryptSecret } from '../../packages/core/src/index';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { seedBase } from '../../packages/db/src/testing/fixtures';
 import { createTestDatabase } from '../../packages/db/src/testing/postgres';
 import { buildApp } from '../../apps/api/src/app';
 import { createBullQueue } from '../../apps/api/src/queue';
-import { undiciSender } from '../../apps/worker/src/http/sender';
+import { createUndiciSender } from '../../apps/worker/src/http/sender';
 import { processDelivery } from '../../apps/worker/src/process-delivery';
 import { startConsumer } from '../../apps/worker/src/queue';
+
+const KEY = Buffer.alloc(32, 3);
+const SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
 
 interface Received {
   headers: IncomingMessage['headers'];
@@ -36,7 +40,7 @@ describe('walking skeleton: ingest, delivery, attempt, succeeded', () => {
     db = await createTestDatabase(inject('pgAdminUrl'));
     pool = new pg.Pool({ connectionString: db.url });
     pool.on('error', () => undefined);
-    await seedBase(pool, `http://127.0.0.1:${String(port)}/hook`);
+    await seedBase(pool, `http://127.0.0.1:${String(port)}/hook`, encryptSecret(SECRET, KEY));
 
     const redis = new URL(inject('redisUrl'));
     const connection = { host: redis.hostname, port: Number(redis.port) };
@@ -44,7 +48,8 @@ describe('walking skeleton: ingest, delivery, attempt, succeeded', () => {
     const deps = {
       pool,
       queue,
-      send: undiciSender,
+      send: createUndiciSender({ allowPrivate: true }),
+      encryptionKey: KEY,
       policy: { baseMs: 30_000, capMs: 3_600_000, retryAfterMaxMs: 3_600_000 },
       random: () => 1,
       config: { DELIVERY_TIMEOUT_MS: 5000 },

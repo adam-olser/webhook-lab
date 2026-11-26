@@ -184,3 +184,22 @@ export async function dueDeliveryIds(db: Queryable, limit: number): Promise<stri
   );
   return rows.map((r) => r.id);
 }
+
+/** Endpoint went inactive after the claim: cancel without sending (guarded by the lease). */
+export async function cancelClaimed(
+  db: Queryable,
+  id: string,
+  attemptNumber: number,
+): Promise<boolean> {
+  const rows = await select(
+    db,
+    idRow,
+    `UPDATE deliveries
+       SET status = 'cancelled', next_attempt_at = NULL, locked_until = NULL,
+           last_error = 'endpoint inactive'
+     WHERE id = $1 AND status = 'processing' AND attempt_count = $2
+     RETURNING id`,
+    [id, attemptNumber],
+  );
+  return rows.length > 0;
+}

@@ -18,6 +18,7 @@ async function id(client: Queryable, sql: string, params: unknown[] = []): Promi
 export async function seedBase(
   client: Queryable,
   targetUrl = 'https://example.com/hook',
+  signingSecretEncrypted = 'v1:x',
 ): Promise<Seed> {
   await client.query('TRUNCATE users CASCADE');
   const userId = await id(
@@ -32,8 +33,8 @@ export async function seedBase(
   const endpointId = await id(
     client,
     `INSERT INTO endpoints (user_id, name, target_url, signing_secret_encrypted)
-     VALUES ($1, 'e', $2, 'v1:x') RETURNING id`,
-    [userId, targetUrl],
+     VALUES ($1, 'e', $2, $3) RETURNING id`,
+    [userId, targetUrl, signingSecretEncrypted],
   );
   await client.query(`INSERT INTO subscriptions (source_id, endpoint_id) VALUES ($1, $2)`, [
     sourceId,

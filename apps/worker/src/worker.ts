@@ -1,8 +1,9 @@
 import { loadConfig } from '@webhook-lab/core';
 import pg from 'pg';
-import { undiciSender } from './http/sender';
+import { createUndiciSender } from './http/sender';
 import { processDelivery, type WorkerDeps } from './process-delivery';
 import { createBullQueue, startConsumer } from './queue';
+import { startSweeper } from './sweeper';
 
 const config = loadConfig();
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL });
@@ -13,7 +14,8 @@ const queue = createBullQueue(connection);
 const deps: WorkerDeps = {
   pool,
   queue,
-  send: undiciSender,
+  send: createUndiciSender({ allowPrivate: config.ALLOW_PRIVATE_DESTINATIONS }),
+  encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
   policy: {
     baseMs: config.RETRY_BASE_MS,
     capMs: 3_600_000,
@@ -27,8 +29,10 @@ const deps: WorkerDeps = {
 };
 
 const consumer = startConsumer(connection, (id) => processDelivery(deps, id));
+const stopSweeper = startSweeper(deps, deps.log);
 
 const shutdown = (): void => {
+  stopSweeper();
   void consumer
     .close()
     .then(() => queue.close())

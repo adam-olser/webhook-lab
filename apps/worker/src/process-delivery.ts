@@ -1,16 +1,18 @@
 import {
   classify,
   decideAfterAttempt,
+  decryptSecret,
+  signWebhook,
   type Config,
   type Queue,
   type RetryPolicy,
 } from '@webhook-lab/core';
 import {
+  cancelClaimed,
   claimDelivery,
   loadDeliveryWork,
   recordAttempt,
   withTx,
-  type Transition,
 } from '@webhook-lab/db';
 import type pg from 'pg';
 import type { HttpSender } from './http/sender';
@@ -21,6 +23,7 @@ export interface WorkerDeps {
   readonly send: HttpSender;
   readonly policy: RetryPolicy;
   readonly random: () => number;
+  readonly encryptionKey: Buffer;
   readonly config: Pick<Config, 'DELIVERY_TIMEOUT_MS'>;
   readonly log: (msg: string, fields?: Record<string, unknown>) => void;
 }
@@ -35,13 +38,29 @@ export async function processDelivery(deps: WorkerDeps, deliveryId: string): Pro
   const work = await loadDeliveryWork(deps.pool, deliveryId);
   if (!work) return;
 
+  // The endpoint may have been disabled between enqueue and claim (review test 12).
+  if (!work.is_active || work.archived_at !== null) {
+    await cancelClaimed(deps.pool, deliveryId, claim.attemptNumber);
+    return;
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const secrets = [decryptSecret(work.signing_secret_encrypted, deps.encryptionKey)];
+  if (work.previous_valid && work.previous_signing_secret_encrypted !== null) {
+    secrets.push(decryptSecret(work.previous_signing_secret_encrypted, deps.encryptionKey));
+  }
+  const signature = secrets
+    .map((s) => signWebhook(s, deliveryId, timestamp, work.raw_body))
+    .join(' ');
+
   const report = await deps.send({
     url: work.target_url,
     body: work.raw_body,
     contentType: work.content_type ?? undefined,
     headers: {
       'webhook-id': deliveryId,
-      'webhook-timestamp': String(Math.floor(Date.now() / 1000)),
+      'webhook-timestamp': String(timestamp),
+      'webhook-signature': signature,
       'idempotency-key': deliveryId,
     },
     timeoutMs: deps.config.DELIVERY_TIMEOUT_MS,
@@ -56,7 +75,6 @@ export async function processDelivery(deps: WorkerDeps, deliveryId: string): Pro
     deps.policy,
     deps.random,
   );
-  const transition: Transition = decision;
 
   const recorded = await withTx(deps.pool, (tx) =>
     recordAttempt(
@@ -72,7 +90,7 @@ export async function processDelivery(deps: WorkerDeps, deliveryId: string): Pro
         errorMessage: report.errorMessage,
         durationMs: report.durationMs,
       },
-      transition,
+      decision,
     ),
   ); // false: guard mismatch, another worker took over; nothing was written
   if (!recorded) {
