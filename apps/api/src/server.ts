@@ -7,7 +7,12 @@ const config = loadConfig();
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL });
 const redis = new URL(config.REDIS_URL);
 const queue = createBullQueue({ host: redis.hostname, port: Number(redis.port || 6379) });
-const app = buildApp({ pool, queue, config });
+const app = buildApp({
+  pool,
+  queue,
+  config,
+  encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
+});
 
 const shutdown = (): void => {
   void app

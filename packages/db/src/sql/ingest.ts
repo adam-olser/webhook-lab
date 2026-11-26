@@ -3,11 +3,36 @@ import { select, type Queryable } from './query';
 import { scheduleDeliveries } from './deliveries';
 
 const idRow = z.object({ id: z.string() });
-const sourceRow = z.object({ id: z.string() });
+const sourceRow = z.object({
+  id: z.string(),
+  verify_secret_encrypted: z.string().nullable(),
+  previous_verify_secret_encrypted: z.string().nullable(),
+  previous_valid: z.boolean(),
+});
 const endpointRow = z.object({ endpoint_id: z.string() });
 
+export type SourceForIngest = z.infer<typeof sourceRow>;
+
+/** The source behind an ingest key, or undefined when missing or archived. */
+export async function findSourceByIngestKey(
+  db: Queryable,
+  ingestKey: string,
+): Promise<SourceForIngest | undefined> {
+  const [row] = await select(
+    db,
+    sourceRow,
+    `SELECT id, verify_secret_encrypted, previous_verify_secret_encrypted,
+            COALESCE(previous_secret_expires_at > now(), false) AS previous_valid
+       FROM sources WHERE ingest_key = $1 AND archived_at IS NULL`,
+    [ingestKey],
+  );
+  return row;
+}
+
 export interface IngestInput {
-  readonly ingestKey: string;
+  readonly sourceId: string;
+  /** Only set for signed sources: an unsigned sender could choose it to poison dedupe. */
+  readonly externalEventId: string | undefined;
   readonly rawBody: Buffer;
   readonly contentType: string | undefined;
   readonly payload: unknown;
@@ -18,27 +43,23 @@ export interface IngestInput {
 }
 
 export type IngestResult =
-  | { readonly kind: 'source_not_found' }
-  | { readonly kind: 'accepted'; readonly eventId: string; readonly deliveryIds: string[] };
+  | { readonly kind: 'accepted'; readonly eventId: string; readonly deliveryIds: string[] }
+  | { readonly kind: 'duplicate'; readonly eventId: string };
 
 /** Event plus its deliveries, in the caller's transaction (ingest step 5). */
 export async function ingestEvent(db: Queryable, i: IngestInput): Promise<IngestResult> {
-  const [source] = await select(
-    db,
-    sourceRow,
-    `SELECT id FROM sources WHERE ingest_key = $1 AND archived_at IS NULL`,
-    [i.ingestKey],
-  );
-  if (!source) return { kind: 'source_not_found' };
-
+  // ON CONFLICT instead of catching the violation: an error would abort the transaction.
   const [event] = await select(
     db,
     idRow,
-    `INSERT INTO events (source_id, event_type, content_type, raw_body, payload, headers, request_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    `INSERT INTO events (source_id, event_type, external_event_id, content_type, raw_body, payload, headers, request_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     ON CONFLICT (source_id, external_event_id) WHERE external_event_id IS NOT NULL DO NOTHING
+     RETURNING id`,
     [
-      source.id,
+      i.sourceId,
       i.eventType ?? null,
+      i.externalEventId ?? null,
       i.contentType ?? null,
       i.rawBody,
       i.payload === undefined ? null : JSON.stringify(i.payload),
@@ -46,7 +67,16 @@ export async function ingestEvent(db: Queryable, i: IngestInput): Promise<Ingest
       i.requestId ?? null,
     ],
   );
-  if (!event) throw new Error('event insert returned no row');
+  if (!event) {
+    const [existing] = await select(
+      db,
+      idRow,
+      `SELECT id FROM events WHERE source_id = $1 AND external_event_id = $2`,
+      [i.sourceId, i.externalEventId ?? null],
+    );
+    if (!existing) throw new Error('duplicate event vanished');
+    return { kind: 'duplicate', eventId: existing.id };
+  }
 
   const endpoints = await select(
     db,
@@ -55,7 +85,7 @@ export async function ingestEvent(db: Queryable, i: IngestInput): Promise<Ingest
        JOIN endpoints e ON e.id = s.endpoint_id
       WHERE s.source_id = $1 AND e.is_active AND e.archived_at IS NULL
         AND (s.event_type_filter IS NULL OR s.event_type_filter = $2)`,
-    [source.id, i.eventType ?? null],
+    [i.sourceId, i.eventType ?? null],
   );
   const deliveryIds = await scheduleDeliveries(
     db,

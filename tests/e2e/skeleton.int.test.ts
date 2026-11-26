@@ -59,6 +59,7 @@ describe('walking skeleton: ingest, delivery, attempt, succeeded', () => {
     app = buildApp({
       pool,
       queue,
+      encryptionKey: KEY,
       config: {
         LOG_LEVEL: 'silent',
         INGRESS_BODY_LIMIT_BYTES: 1_048_576,

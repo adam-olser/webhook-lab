@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { extractEventType, type Config, type Queue } from '@webhook-lab/core';
-import { ingestEvent, withTx } from '@webhook-lab/db';
+import {
+  decryptSecret,
+  extractEventType,
+  verifyWebhook,
+  type Config,
+  type Queue,
+} from '@webhook-lab/core';
+import { findSourceByIngestKey, ingestEvent, withTx } from '@webhook-lab/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type pg from 'pg';
 
@@ -12,11 +18,20 @@ const STORED_HEADERS = [
   'webhook-timestamp',
   'webhook-event-type',
 ];
+const ALLOWED_CONTENT_TYPES = [
+  'application/json',
+  'application/x-www-form-urlencoded',
+  'application/octet-stream',
+  'text/',
+];
 
 export interface AppDeps {
   readonly pool: pg.Pool;
   readonly queue: Queue;
+  readonly encryptionKey: Buffer;
   readonly config: Pick<Config, 'LOG_LEVEL' | 'INGRESS_BODY_LIMIT_BYTES' | 'DELIVERY_MAX_ATTEMPTS'>;
+  /** Tests capture log lines here. */
+  readonly logStream?: { write(line: string): void };
 }
 
 function parseJson(body: Buffer): unknown {
@@ -30,17 +45,24 @@ function parseJson(body: Buffer): unknown {
   }
 }
 
-export function buildApp({ pool, queue, config }: AppDeps): FastifyInstance {
+const error = (code: string, requestId: string) => ({ error: { code, requestId } });
+
+export function buildApp({
+  pool,
+  queue,
+  encryptionKey,
+  config,
+  logStream,
+}: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
       redact: ['req.headers.authorization', 'req.headers["webhook-signature"]'],
-      serializers: {
-        req: (r: { method?: string }) => ({ method: r.method ?? 'UNKNOWN' }),
-      },
+      // The ingest key is a capability: the URL is never logged.
+      serializers: { req: (r: { method?: string }) => ({ method: r.method ?? 'UNKNOWN' }) },
+      ...(logStream ? { stream: logStream } : {}),
     },
     bodyLimit: config.INGRESS_BODY_LIMIT_BYTES,
-    // The ingest key is a capability: never log the URL.
     genReqId: () => randomUUID(),
   });
 
@@ -51,21 +73,64 @@ export function buildApp({ pool, queue, config }: AppDeps): FastifyInstance {
     done(null, body);
   });
 
+  app.setErrorHandler((err, req, reply) => {
+    const status =
+      typeof err === 'object' &&
+      err !== null &&
+      'statusCode' in err &&
+      typeof err.statusCode === 'number'
+        ? err.statusCode
+        : 500;
+    if (status === 413) return reply.code(413).send(error('PAYLOAD_TOO_LARGE', req.id));
+    if (status < 500) return reply.code(status).send(error('BAD_REQUEST', req.id));
+    req.log.error({ err }, 'unhandled error');
+    return reply.code(500).send(error('INTERNAL', req.id));
+  });
+
   app.get('/api/v1/health/live', () => ({ status: 'ok' }));
 
   app.post<{ Params: { ingestKey: string } }>('/api/v1/ingest/:ingestKey', async (req, reply) => {
-    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const contentType = req.headers['content-type'];
-    const payload = contentType?.includes('json') === true ? parseJson(raw) : undefined;
+    if (contentType && !ALLOWED_CONTENT_TYPES.some((t) => contentType.startsWith(t))) {
+      return reply.code(415).send(error('UNSUPPORTED_MEDIA_TYPE', req.id));
+    }
+    const source = await findSourceByIngestKey(pool, req.params.ingestKey);
+    if (!source) return reply.code(404).send(error('SOURCE_NOT_FOUND', req.id));
+
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const headers: Record<string, string> = {};
     for (const name of STORED_HEADERS) {
       const v = req.headers[name];
       if (typeof v === 'string') headers[name] = v;
     }
 
+    const signed = source.verify_secret_encrypted !== null;
+    if (source.verify_secret_encrypted !== null) {
+      const secrets = [decryptSecret(source.verify_secret_encrypted, encryptionKey)];
+      if (source.previous_valid && source.previous_verify_secret_encrypted !== null) {
+        secrets.push(decryptSecret(source.previous_verify_secret_encrypted, encryptionKey));
+      }
+      const check = verifyWebhook({
+        secrets,
+        headers: {
+          'webhook-id': headers['webhook-id'],
+          'webhook-timestamp': headers['webhook-timestamp'],
+          'webhook-signature':
+            typeof req.headers['webhook-signature'] === 'string'
+              ? req.headers['webhook-signature']
+              : undefined,
+        },
+        body: raw,
+        nowSec: Math.floor(Date.now() / 1000),
+      });
+      if (!check.ok) return reply.code(401).send(error('INVALID_SIGNATURE', req.id));
+    }
+
+    const payload = contentType?.includes('json') === true ? parseJson(raw) : undefined;
     const result = await withTx(pool, (tx) =>
       ingestEvent(tx, {
-        ingestKey: req.params.ingestKey,
+        sourceId: source.id,
+        externalEventId: signed ? headers['webhook-id'] : undefined,
         rawBody: raw,
         contentType,
         payload,
@@ -75,8 +140,8 @@ export function buildApp({ pool, queue, config }: AppDeps): FastifyInstance {
         attemptLimit: config.DELIVERY_MAX_ATTEMPTS,
       }),
     );
-    if (result.kind === 'source_not_found') {
-      return reply.code(404).send({ error: { code: 'SOURCE_NOT_FOUND', requestId: req.id } });
+    if (result.kind === 'duplicate') {
+      return reply.code(200).send({ eventId: result.eventId, duplicate: true });
     }
 
     // After commit: a failed enqueue is logged, the sweeper recovers (ingest step 6).
