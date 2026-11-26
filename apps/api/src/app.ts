@@ -12,6 +12,7 @@ import { findSourceByIngestKey, ingestEvent, markOutboxPublished, withTx } from 
 import Fastify, { type FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { createAuthenticator } from './auth';
+import { createApiMetrics, type ApiMetrics } from './metrics';
 import { buildOpenApi, registerRoutes } from './route';
 import { inspectionRoutes } from './routes/inspection';
 import { managementRoutes } from './routes/management';
@@ -36,6 +37,7 @@ export interface AppDeps {
   readonly queue: Queue;
   readonly encryptionKey: Buffer;
   readonly apiKeyPepper: string;
+  readonly metrics?: ApiMetrics;
   readonly config: Pick<
     Config,
     | 'LOG_LEVEL'
@@ -67,6 +69,7 @@ export function buildApp({
   apiKeyPepper,
   config,
   logStream,
+  metrics = createApiMetrics(),
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: {
@@ -119,15 +122,35 @@ export function buildApp({
   const openapi = buildOpenApi(routes);
   app.get('/api/v1/openapi.json', () => openapi);
 
+  app.addHook('onResponse', (req, reply, done) => {
+    metrics.duration
+      .labels(req.method, req.routeOptions.url ?? 'unmatched', String(reply.statusCode))
+      .observe(reply.elapsedTime / 1000);
+    done();
+  });
+
   app.get('/api/v1/health/live', () => ({ status: 'ok' }));
+  app.get('/api/v1/health/ready', async (req, reply) => {
+    try {
+      await pool.query('SELECT 1');
+      return { status: 'ok' };
+    } catch (e: unknown) {
+      req.log.error({ err: e }, 'readiness check failed');
+      return reply.code(503).send({ status: 'unavailable' });
+    }
+  });
 
   app.post<{ Params: { ingestKey: string } }>('/api/v1/ingest/:ingestKey', async (req, reply) => {
     const contentType = req.headers['content-type'];
     if (contentType && !ALLOWED_CONTENT_TYPES.some((t) => contentType.startsWith(t))) {
+      metrics.ingest.inc({ result: 'unsupported_media_type' });
       return reply.code(415).send(error('UNSUPPORTED_MEDIA_TYPE', req.id));
     }
     const source = await findSourceByIngestKey(pool, req.params.ingestKey);
-    if (!source) return reply.code(404).send(error('SOURCE_NOT_FOUND', req.id));
+    if (!source) {
+      metrics.ingest.inc({ result: 'source_not_found' });
+      return reply.code(404).send(error('SOURCE_NOT_FOUND', req.id));
+    }
 
     const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const headers: Record<string, string> = {};
@@ -155,7 +178,10 @@ export function buildApp({
         body: raw,
         nowSec: Math.floor(Date.now() / 1000),
       });
-      if (!check.ok) return reply.code(401).send(error('INVALID_SIGNATURE', req.id));
+      if (!check.ok) {
+        metrics.ingest.inc({ result: 'invalid_signature' });
+        return reply.code(401).send(error('INVALID_SIGNATURE', req.id));
+      }
     }
 
     const payload = contentType?.includes('json') === true ? parseJson(raw) : undefined;
@@ -172,6 +198,7 @@ export function buildApp({
         attemptLimit: config.DELIVERY_MAX_ATTEMPTS,
       }),
     );
+    metrics.ingest.inc({ result: result.kind });
     if (result.kind === 'duplicate') {
       return reply.code(200).send({ eventId: result.eventId, duplicate: true });
     }

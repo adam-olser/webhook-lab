@@ -19,5 +19,38 @@ services:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       retries: 10
+  # `docker compose --profile app up --build`; migrate runs once before api and worker.
+  migrate:
+    profiles: [app]
+    build: { context: ., args: { APP: api } }
+    working_dir: /app/apps/api
+    command:
+      ['sh', '-c', 'cd /app && ./apps/api/node_modules/.bin/tsx packages/db/src/scripts/migrate.ts']
+    environment: &env
+      NODE_ENV: development
+      DATABASE_URL: postgres://webhook:webhook@postgres:5432/webhook_lab
+      REDIS_URL: redis://redis:6379
+      API_KEY_HASH_SECRET: dev-only-api-key-pepper-change-me-0123456789
+      ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      ALLOW_PRIVATE_DESTINATIONS: 'true' # development only; the production image refuses it
+      PORT: '3000'
+      METRICS_PORT: '9100'
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    profiles: [app]
+    build: { context: ., args: { APP: api } }
+    environment: *env
+    ports: ['3000:3000']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+  worker:
+    profiles: [app]
+    build: { context: ., args: { APP: worker, ENTRY: worker } }
+    environment: *env
+    # On Linux add: extra_hosts: ['host.docker.internal:host-gateway'] (Docker Desktop and Rancher resolve it natively)
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
 volumes:
   pgdata:

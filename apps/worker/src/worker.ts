@@ -1,6 +1,7 @@
 import { loadConfig } from '@webhook-lab/core';
 import pg from 'pg';
 import { createUndiciSender } from './http/sender';
+import { buildMetricsServer, createWorkerMetrics } from './metrics';
 import { processDelivery, type WorkerDeps } from './process-delivery';
 import { createBullQueue, startConsumer } from './queue';
 import { startDispatcher } from './dispatcher';
@@ -13,7 +14,12 @@ const redis = new URL(config.REDIS_URL);
 const connection = { host: redis.hostname, port: Number(redis.port || 6379) };
 const queue = createBullQueue(connection);
 
+const { registry, metrics } = createWorkerMetrics();
+const metricsServer = buildMetricsServer(registry);
+await metricsServer.listen({ port: config.METRICS_PORT, host: '0.0.0.0' });
+
 const deps: WorkerDeps = {
+  metrics,
   pool,
   queue,
   send: createUndiciSender({ allowPrivate: config.ALLOW_PRIVATE_DESTINATIONS }),
@@ -39,6 +45,7 @@ const shutdown = (): void => {
   stopSweeper();
   stopDispatcher();
   stopRetention();
+  void metricsServer.close();
   void consumer
     .close()
     .then(() => queue.close())

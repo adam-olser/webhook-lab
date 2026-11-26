@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'v
 import { seedBase, type Seed } from '../../../packages/db/src/testing/fixtures';
 import { createTestDatabase } from '../../../packages/db/src/testing/postgres';
 import { buildApp } from './app';
+import { createApiMetrics } from './metrics';
 
 const KEY = Buffer.alloc(32, 9);
 const SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
@@ -14,6 +15,7 @@ let db: Awaited<ReturnType<typeof createTestDatabase>>;
 let pool: pg.Pool;
 let seed: Seed;
 let app: ReturnType<typeof buildApp>;
+const apiMetrics = createApiMetrics();
 const logs: string[] = [];
 const enqueued: string[] = [];
 let failEnqueue = false;
@@ -30,6 +32,7 @@ beforeAll(async () => {
   pool = new pg.Pool({ connectionString: db.url });
   pool.on('error', () => undefined);
   app = buildApp({
+    metrics: apiMetrics,
     pool,
     queue,
     encryptionKey: KEY,
@@ -234,5 +237,22 @@ describe('secrecy', () => {
     expect(stored).not.toContain(h['webhook-signature']);
     expect(stored).not.toContain('top-secret-token');
     expect(stored).not.toContain('authorization');
+  });
+});
+
+describe('operations', () => {
+  it('reports readiness from the database', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/v1/health/ready' });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('counts ingest results and request durations for the metrics port', async () => {
+    await post('{}');
+    await post('{}', {}, 'nope');
+    const out = await apiMetrics.registry.metrics();
+    expect(out).toContain('webhooklab_ingest_total{result="accepted"}');
+    expect(out).toContain('webhooklab_ingest_total{result="source_not_found"}');
+    expect(out).toContain('webhooklab_http_request_duration_seconds_bucket');
+    expect(out).not.toContain(INGEST_KEY); // route labels use the pattern, not the capability URL
   });
 });

@@ -18,6 +18,7 @@ import {
 } from '@webhook-lab/db';
 import type pg from 'pg';
 import type { HttpSender } from './http/sender';
+import type { WorkerMetrics } from './metrics';
 
 export interface WorkerDeps {
   readonly pool: pg.Pool;
@@ -26,6 +27,7 @@ export interface WorkerDeps {
   readonly policy: RetryPolicy;
   readonly random: () => number;
   readonly encryptionKey: Buffer;
+  readonly metrics?: WorkerMetrics;
   readonly config: Pick<Config, 'DELIVERY_TIMEOUT_MS'>;
   readonly log: (msg: string, fields?: Record<string, unknown>) => void;
 }
@@ -68,9 +70,11 @@ export async function processDelivery(deps: WorkerDeps, deliveryId: string): Pro
     timeoutMs: deps.config.DELIVERY_TIMEOUT_MS,
   });
 
+  const outcome = classify(report.result);
+  deps.metrics?.attempt(outcome.type, report.durationMs);
   const decision = decideAfterAttempt(
     {
-      outcome: classify(report.result),
+      outcome,
       attemptCount: claim.attemptNumber,
       attemptLimit: claim.attemptLimit,
     },

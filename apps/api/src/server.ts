@@ -1,13 +1,17 @@
 import { loadConfig } from '@webhook-lab/core';
 import pg from 'pg';
 import { buildApp } from './app';
+import { buildMetricsServer, createApiMetrics } from './metrics';
 import { createBullQueue } from './queue';
 
 const config = loadConfig();
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL });
 const redis = new URL(config.REDIS_URL);
 const queue = createBullQueue({ host: redis.hostname, port: Number(redis.port || 6379) });
+const metrics = createApiMetrics();
+const metricsServer = buildMetricsServer(metrics.registry);
 const app = buildApp({
+  metrics,
   pool,
   queue,
   config,
@@ -16,12 +20,14 @@ const app = buildApp({
 });
 
 const shutdown = (): void => {
-  void app
+  void metricsServer
     .close()
+    .then(() => app.close())
     .then(() => queue.close())
     .then(() => pool.end());
 };
 process.once('SIGTERM', shutdown);
 process.once('SIGINT', shutdown);
 
+await metricsServer.listen({ port: config.METRICS_PORT, host: '0.0.0.0' });
 await app.listen({ port: config.PORT, host: '0.0.0.0' });

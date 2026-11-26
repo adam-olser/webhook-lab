@@ -10,7 +10,8 @@
     "@webhook-lab/core": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.2",
@@ -19,6 +20,7 @@
     "testcontainers": "^12.2.2"
   },
   "scripts": {
-    "perf": "tsx src/perf/perf.ts"
+    "perf": "tsx src/perf/perf.ts",
+    "migrate": "tsx src/scripts/migrate.ts"
   }
 }

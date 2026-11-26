@@ -1,0 +1,30 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import { Counter, Histogram, Registry } from 'prom-client';
+
+export function createApiMetrics() {
+  const registry = new Registry();
+  const ingest = new Counter({
+    name: 'webhooklab_ingest_total',
+    help: 'Ingest requests by result',
+    labelNames: ['result'],
+    registers: [registry],
+  });
+  const duration = new Histogram({
+    name: 'webhooklab_http_request_duration_seconds',
+    help: 'API request duration',
+    labelNames: ['method', 'route', 'status'],
+    buckets: [0.005, 0.025, 0.1, 0.5, 2],
+    registers: [registry],
+  });
+  return { registry, ingest, duration };
+}
+export type ApiMetrics = ReturnType<typeof createApiMetrics>;
+
+/** Separate internal port: /metrics is never exposed on the public listener. */
+export function buildMetricsServer(registry: Registry): FastifyInstance {
+  const app = Fastify({ logger: false });
+  app.get('/metrics', async (_req, reply) =>
+    reply.type(registry.contentType).send(await registry.metrics()),
+  );
+  return app;
+}

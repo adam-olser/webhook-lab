@@ -113,6 +113,15 @@ export default defineConfig(
     },
   },
   {
+    // Black-box tests act as external clients: they may call out and read their own env.
+    files: ['tests/**/*.ts'],
+    rules: {
+      'no-restricted-imports': 'off',
+      'no-restricted-globals': 'off',
+      'no-restricted-properties': 'off',
+    },
+  },
+  {
     files: ['**/*.config.{js,ts}'],
     rules: {
       'no-restricted-syntax': [
