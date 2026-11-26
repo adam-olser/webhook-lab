@@ -1,0 +1,48 @@
+import type { Queryable } from '../sql/query';
+
+export interface Seed {
+  userId: string;
+  sourceId: string;
+  endpointId: string;
+  eventId: string;
+}
+
+async function id(client: Queryable, sql: string, params: unknown[] = []): Promise<string> {
+  const res = await client.query(sql, params);
+  const row = res.rows[0];
+  if (typeof row?.id !== 'string') throw new Error('fixture insert returned no row');
+  return row.id;
+}
+
+/** One user, source, endpoint and event; the shape every delivery test starts from. */
+export async function seedBase(
+  client: Queryable,
+  targetUrl = 'https://example.com/hook',
+): Promise<Seed> {
+  await client.query('TRUNCATE users CASCADE');
+  const userId = await id(
+    client,
+    `INSERT INTO users (email) VALUES ('t@example.com') RETURNING id`,
+  );
+  const sourceId = await id(
+    client,
+    `INSERT INTO sources (user_id, name, ingest_key) VALUES ($1, 's', 'ingest-key') RETURNING id`,
+    [userId],
+  );
+  const endpointId = await id(
+    client,
+    `INSERT INTO endpoints (user_id, name, target_url, signing_secret_encrypted)
+     VALUES ($1, 'e', $2, 'v1:x') RETURNING id`,
+    [userId, targetUrl],
+  );
+  await client.query(`INSERT INTO subscriptions (source_id, endpoint_id) VALUES ($1, $2)`, [
+    sourceId,
+    endpointId,
+  ]);
+  const eventId = await id(
+    client,
+    `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d') RETURNING id`,
+    [sourceId],
+  );
+  return { userId, sourceId, endpointId, eventId };
+}
