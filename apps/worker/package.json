@@ -6,6 +6,14 @@
     "dev": "tsx watch src/worker.ts"
   },
   "dependencies": {
-    "@webhook-lab/core": "workspace:*"
+    "@webhook-lab/core": "workspace:*",
+    "@webhook-lab/db": "workspace:*",
+    "bullmq": "^6.7.10",
+    "ioredis": "^6.1.0",
+    "pg": "^8.23.1",
+    "undici": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }

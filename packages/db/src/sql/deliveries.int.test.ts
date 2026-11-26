@@ -52,6 +52,7 @@ describe('claim', () => {
     expect(await claimDelivery(pool, id)).toEqual({
       kind: 'claimed',
       attemptNumber: 1,
+      attemptLimit: 8,
       trigger: 'initial',
     });
     expect(await row(id)).toMatchObject({ status: 'processing', attempt_count: 1 });

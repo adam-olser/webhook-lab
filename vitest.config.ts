@@ -19,8 +19,12 @@ export default defineConfig({
       {
         test: {
           name: 'integration',
-          include: ['packages/*/src/**/*.int.test.ts', 'apps/*/src/**/*.int.test.ts'],
-          globalSetup: ['packages/db/src/testing/postgres.ts'],
+          include: [
+            'packages/*/src/**/*.int.test.ts',
+            'apps/*/src/**/*.int.test.ts',
+            'tests/e2e/**/*.int.test.ts',
+          ],
+          globalSetup: ['packages/db/src/testing/postgres.ts', 'packages/db/src/testing/redis.ts'],
           testTimeout: 30_000,
           hookTimeout: 120_000,
         },

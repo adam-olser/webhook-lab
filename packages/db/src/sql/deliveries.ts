@@ -3,6 +3,7 @@ import { select, type Queryable } from './query';
 
 const claimed = z.object({
   attempt_count: z.number().int(),
+  attempt_limit: z.number().int(),
   pending_trigger: z.enum(['initial', 'retry', 'replay']),
 });
 const idRow = z.object({ id: z.string() });
@@ -11,6 +12,7 @@ export type ClaimResult =
   | {
       readonly kind: 'claimed';
       readonly attemptNumber: number;
+      readonly attemptLimit: number;
       readonly trigger: 'initial' | 'retry' | 'replay';
     }
   | { readonly kind: 'exhausted' }
@@ -33,11 +35,16 @@ export async function claimDelivery(
            locked_until = now() + ($2::int * interval '1 second'),
            attempt_count = attempt_count + 1
      WHERE id = $1 AND attempt_count < attempt_limit AND ${DUE_OR_EXPIRED}
-     RETURNING attempt_count, pending_trigger`,
+     RETURNING attempt_count, attempt_limit, pending_trigger`,
     [id, leaseSeconds],
   );
   if (row) {
-    return { kind: 'claimed', attemptNumber: row.attempt_count, trigger: row.pending_trigger };
+    return {
+      kind: 'claimed',
+      attemptNumber: row.attempt_count,
+      attemptLimit: row.attempt_limit,
+      trigger: row.pending_trigger,
+    };
   }
   const failed = await select(
     db,

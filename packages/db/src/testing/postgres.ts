@@ -7,6 +7,7 @@ import { migrate } from '../migrate';
 declare module 'vitest' {
   export interface ProvidedContext {
     pgAdminUrl: string;
+    redisUrl: string;
   }
 }
 

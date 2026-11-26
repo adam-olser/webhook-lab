@@ -1,13 +1,19 @@
 import { loadConfig } from '@webhook-lab/core';
-import Fastify from 'fastify';
+import pg from 'pg';
+import { buildApp } from './app';
+import { createBullQueue } from './queue';
 
 const config = loadConfig();
-const app = Fastify({ logger: { level: config.LOG_LEVEL } });
-
-app.get('/api/v1/health/live', () => ({ status: 'ok' }));
+const pool = new pg.Pool({ connectionString: config.DATABASE_URL });
+const redis = new URL(config.REDIS_URL);
+const queue = createBullQueue({ host: redis.hostname, port: Number(redis.port || 6379) });
+const app = buildApp({ pool, queue, config });
 
 const shutdown = (): void => {
-  void app.close();
+  void app
+    .close()
+    .then(() => queue.close())
+    .then(() => pool.end());
 };
 process.once('SIGTERM', shutdown);
 process.once('SIGINT', shutdown);

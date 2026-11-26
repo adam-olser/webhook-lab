@@ -14,7 +14,9 @@ const schema = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
     ENCRYPTION_KEY_VERSION: z.string().default('v1'),
-    LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+    LOG_LEVEL: z
+      .enum(['silent', 'trace', 'debug', 'info', 'warn', 'error', 'fatal'])
+      .default('info'),
     INGRESS_BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1_048_576),
     DELIVERY_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
     DELIVERY_MAX_ATTEMPTS: z.coerce.number().int().positive().default(8),
