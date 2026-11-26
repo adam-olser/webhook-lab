@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import { Badge, Empty, Rel } from './ui';
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.useRealTimers();
+});
+
+describe('ui parts', () => {
+  it('Badge carries the status as a class so it can be coloured', () => {
+    render(<Badge status="failed" />);
+    expect(screen.getByText('failed').className).toContain('failed');
+  });
+
+  it('Rel shows past and future times relative to now', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+    render(
+      <>
+        <Rel iso="2026-01-01T11:59:30Z" />
+        <Rel iso="2026-01-01T12:02:05Z" />
+        <Rel iso={null} />
+      </>,
+    );
+    expect(screen.getByText('30s ago')).toBeTruthy();
+    expect(screen.getByText('in 2m 5s')).toBeTruthy();
+    expect(screen.getByText('-')).toBeTruthy();
+  });
+
+  it('Empty renders its message', () => {
+    render(<Empty>nothing here</Empty>);
+    expect(screen.getByText('nothing here')).toBeTruthy();
+  });
+});
+
+describe('App', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ items: [], nextCursor: null, deliveries: {} }), {
+            status: 200,
+          }),
+        ),
+      ),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const renderApp = () =>
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <App />
+      </QueryClientProvider>,
+    );
+
+  it('asks for an API key first, then stores it and shows the dashboard', async () => {
+    renderApp();
+    await userEvent.type(screen.getByPlaceholderText('whk_...'), 'whk_test');
+    await userEvent.click(screen.getByText('Continue'));
+    expect(localStorage.getItem('webhook-lab-api-key')).toBe('whk_test');
+    expect(await screen.findByText('Sign out')).toBeTruthy();
+    expect(screen.getByText('Events')).toBeTruthy();
+  });
+
+  it('sends the key as a bearer token and shows the empty state', async () => {
+    localStorage.setItem('webhook-lab-api-key', 'whk_abc');
+    renderApp();
+    expect(await screen.findByText(/No events yet/)).toBeTruthy();
+    const calls = vi.mocked(fetch).mock.calls;
+    const headers = calls[0]?.[1]?.headers as Record<string, string> | undefined;
+    expect(headers?.authorization).toBe('Bearer whk_abc');
+  });
+
+  it('signing out returns to the key prompt', async () => {
+    localStorage.setItem('webhook-lab-api-key', 'whk_abc');
+    renderApp();
+    await userEvent.click(await screen.findByText('Sign out'));
+    expect(screen.getByPlaceholderText('whk_...')).toBeTruthy();
+  });
+});

@@ -9,13 +9,20 @@ import {
   type DeliveryId,
   type Queue,
 } from '@webhook-lab/core';
-import { findSourceByIngestKey, ingestEvent, markOutboxPublished, withTx } from '@webhook-lab/db';
+import {
+  findSourceByIngestKey,
+  ingestEvent,
+  markOutboxPublished,
+  pingDatabase,
+  withTx,
+} from '@webhook-lab/db';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { createAuthenticator } from './auth';
 import { createApiMetrics, type ApiMetrics } from './metrics';
 import { buildOpenApi, registerRoutes } from './route';
+import { apiKeyRoutes } from './routes/api-keys';
 import { inspectionRoutes } from './routes/inspection';
 import { managementRoutes } from './routes/management';
 
@@ -132,6 +139,7 @@ export function buildApp({
     const routes = [
       ...managementRoutes({ pool, encryptionKey, config }),
       ...inspectionRoutes({ pool, queue, config }),
+      ...apiKeyRoutes({ pool, pepper: apiKeyPepper }),
     ];
     registerRoutes(app, routes, createAuthenticator(pool, apiKeyPepper), {
       max: limits.management,
@@ -150,7 +158,7 @@ export function buildApp({
     app.get('/api/v1/health/live', () => ({ status: 'ok' }));
     app.get('/api/v1/health/ready', async (req, reply) => {
       try {
-        await pool.query('SELECT 1');
+        await pingDatabase(pool);
         return { status: 'ok' };
       } catch (e: unknown) {
         req.log.error({ err: e }, 'readiness check failed');

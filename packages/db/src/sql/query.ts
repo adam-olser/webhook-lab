@@ -15,3 +15,8 @@ export async function select<S extends z.ZodType>(
   const res = await db.query(text, values);
   return res.rows.map((row) => schema.parse(row));
 }
+
+/** Readiness probe. */
+export async function pingDatabase(db: Queryable): Promise<void> {
+  await db.query('SELECT 1');
+}

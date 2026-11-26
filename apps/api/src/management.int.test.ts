@@ -236,7 +236,32 @@ describe('pagination, inspection and replay', () => {
     expect(replay.statusCode).toBe(202);
     expect(replay.json()).toMatchObject({ status: 'pending', attemptLimit: 10 });
     expect(enqueued).toEqual([deliveryId]);
+    // The replay announcement committed with the state change and was marked published.
+    const ob = await pool.query<{ published_at: Date | null }>(
+      'SELECT published_at FROM outbox_messages',
+    );
+    expect(ob.rows[0]?.published_at).toBeInstanceOf(Date);
     expect((await call('POST', `/deliveries/${deliveryId}/replay`)).statusCode).toBe(409);
+  });
+});
+
+describe('api keys', () => {
+  it('creates a key that works, lists it without the secret, and revocation stops it', async () => {
+    const made = (await call('POST', '/api-keys', { name: 'ci' })).json<{
+      id: string;
+      key: string;
+    }>();
+    expect(made.key).toMatch(/^whk_/);
+    const fresh = { authorization: `Bearer ${made.key}` };
+    expect((await call('GET', '/stats', undefined, fresh)).statusCode).toBe(200);
+
+    const list = (await call('GET', '/api-keys')).json<{ items: Record<string, unknown>[] }>();
+    expect(list.items.map((k) => k.name)).toContain('ci');
+    expect(JSON.stringify(list)).not.toContain(made.key);
+
+    expect((await call('DELETE', `/api-keys/${made.id}`)).statusCode).toBe(204);
+    expect((await call('GET', '/stats', undefined, fresh)).statusCode).toBe(401);
+    expect((await call('DELETE', `/api-keys/${made.id}`)).statusCode).toBe(404);
   });
 });
 

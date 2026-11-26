@@ -4,7 +4,7 @@ import { createSafeLookup, SSRF_ERROR_CODE } from './safe-lookup';
 
 const EXCERPT_BYTES = 4096;
 
-export interface SendRequest {
+interface SendRequest {
   readonly url: string;
   readonly body: Buffer;
   readonly contentType: string | undefined;
@@ -12,7 +12,7 @@ export interface SendRequest {
   readonly timeoutMs: number;
 }
 
-export interface SendReport {
+interface SendReport {
   readonly result: SendResult;
   readonly startedAt: Date;
   readonly finishedAt: Date;

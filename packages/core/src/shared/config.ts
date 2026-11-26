@@ -14,6 +14,7 @@ const schema = z
     ENCRYPTION_KEY: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
+    /** Reserved: only `v1` exists, so there is no rotation yet. */
     ENCRYPTION_KEY_VERSION: z.string().default('v1'),
     LOG_LEVEL: z
       .enum(['silent', 'trace', 'debug', 'info', 'warn', 'error', 'fatal'])

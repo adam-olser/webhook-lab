@@ -58,4 +58,4 @@ Secrets (`verifySecret`, `signingSecret`) are returned once. The OpenAPI documen
 
 ## Status
 
-Phases A to 8 are done, plus the operational half of 9. Not built: a deploy target, the post-deploy smoke test and pushing images to GHCR. See [docs/learning-log.md](docs/learning-log.md).
+Phases A to 8 are done, plus the operational half of 9 and the hardening items in [docs/learning-log.md](docs/learning-log.md). Not built: a deploy target, the post-deploy smoke test and pushing images to GHCR (they need a GitHub repository and a hosting choice). The GitHub workflows in `.github/` have never run.

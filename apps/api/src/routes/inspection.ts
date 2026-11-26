@@ -10,7 +10,10 @@ import {
   listAttempts,
   listDeliveries,
   listEvents,
+  insertOutbox,
+  markOutboxPublished,
   replayDelivery,
+  withTx,
 } from '@webhook-lab/db';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -99,12 +102,24 @@ export function inspectionRoutes(d: InspectionDeps): Route[] {
       params: z.object({ id: deliveryIdSchema }),
       status: 202,
       response: deliverySchema,
-      handler: async ({ params, userId }) => {
+      handler: async ({ params, userId, req }) => {
         found(await getDelivery(pool, userId, params.id));
-        if (!(await replayDelivery(pool, params.id, d.config.DELIVERY_MAX_ATTEMPTS))) {
-          throw new AppError('DELIVERY_NOT_REPLAYABLE');
+        // State change and announcement commit together (outbox); enqueueing is the fast path.
+        const replayed = await withTx(pool, async (tx) => {
+          const ok = await replayDelivery(tx, params.id, d.config.DELIVERY_MAX_ATTEMPTS);
+          if (ok) await insertOutbox(tx, [params.id]);
+          return ok;
+        });
+        if (!replayed) throw new AppError('DELIVERY_NOT_REPLAYABLE');
+        try {
+          await d.queue.enqueue(params.id);
+          await markOutboxPublished(pool, [params.id]);
+        } catch (e: unknown) {
+          req.log.error(
+            { err: e, deliveryId: params.id },
+            'replay enqueue failed, left to the outbox',
+          );
         }
-        await d.queue.enqueue(params.id); // after the guarded UPDATE committed; the sweeper is the backstop
         return found(await getDelivery(pool, userId, params.id));
       },
     }),

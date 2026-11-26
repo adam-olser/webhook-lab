@@ -7,7 +7,7 @@ import { Badge, Empty, Rel, short, STATUSES } from './ui';
 const deliveryPage = page(delivery);
 const endpointPage = page(endpoint);
 
-export function useReplay() {
+function useReplay() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api(delivery, 'POST', `/deliveries/${id}/replay`),

@@ -1,0 +1,7 @@
+{
+  "workspaces": {
+    ".": { "entry": ["tests/e2e/*.ts"] },
+    "packages/db": { "entry": ["src/testing/*.ts", "src/scripts/*.ts"] },
+    "apps/api": { "entry": ["src/scripts/*.ts"] }
+  }
+}

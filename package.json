@@ -15,7 +15,7 @@
     "test": "vitest run --project unit --passWithNoTests",
     "test:int": "vitest run --project integration",
     "test:all": "vitest run",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm arch && pnpm test",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm arch && pnpm knip && pnpm test",
     "dev:infra": "docker compose up -d",
     "dev:api": "pnpm --filter @webhook-lab/api dev",
     "dev:worker": "pnpm --filter @webhook-lab/worker dev",
@@ -24,7 +24,9 @@
     "receiver": "tsx tests/e2e/receiver.ts",
     "dev:web": "pnpm --filter @webhook-lab/web dev",
     "dev": "sh -c 'trap \"kill 0\" EXIT; pnpm dev:api & pnpm dev:worker & pnpm dev:web & pnpm receiver & wait'",
-    "traffic": "tsx --env-file=.env tests/e2e/traffic.ts"
+    "traffic": "tsx --env-file=.env tests/e2e/traffic.ts",
+    "test:cov": "vitest run --project unit --coverage",
+    "knip": "knip"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
@@ -36,8 +38,8 @@
     "@vitest/eslint-plugin": "^1.6.28",
     "dependency-cruiser": "^18.9.0",
     "eslint": "^10.15.0",
-    "eslint-plugin-import-x": "^4.18.1",
     "fast-check": "^4.11.0",
+    "knip": "^6.48.0",
     "lefthook": "^2.2.4",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",

@@ -113,6 +113,37 @@ export default defineConfig(
     },
   },
   {
+    // Rule 11: raw SQL lives in packages/db/src/sql and nowhere else.
+    files: ['apps/**/*.ts', 'packages/**/*.ts'],
+    ignores: [
+      'packages/db/src/sql/**',
+      'packages/db/src/perf/**',
+      'packages/db/src/testing/**',
+      '**/*.test.ts',
+      '**/*.int.test.ts',
+      'apps/api/src/scripts/**',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'TSEnumDeclaration', message: 'Use as-const objects or unions (T8).' },
+        {
+          selector:
+            'TemplateElement[value.raw=/^\\s*(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|DROP)\\b/]',
+          message: 'Raw SQL belongs in packages/db/src/sql (rules §3.11).',
+        },
+        {
+          selector: 'Literal[value=/^\\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\\s/]',
+          message: 'Raw SQL belongs in packages/db/src/sql (rules §3.11).',
+        },
+        {
+          selector: 'ExportDefaultDeclaration',
+          message: 'No default exports (config files excepted).',
+        },
+      ],
+    },
+  },
+  {
     // The browser app calls our own API with fetch; rule 16 is about server-side outbound HTTP.
     files: ['apps/web/**/*.{ts,tsx}'],
     rules: { 'no-restricted-globals': 'off' },

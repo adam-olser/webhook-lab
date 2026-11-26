@@ -54,8 +54,19 @@ A small React and TanStack Query app (events, deliveries, attempts, replay, sour
 
 Rate limiting: `@fastify/rate-limit` per ingest key and per API key. The routes must be registered inside `app.after()`, otherwise the plugin has not loaded yet and the per-route limits are silently ignored; the 429 test caught it.
 
+## Hardening pass
+
+- **Branded ids:** `DeliveryId`, `EventId`, `EndpointId` and `SourceId` are Zod-branded uuids. Row parsers produce them, BullMQ job payloads are parsed with the same schema, and `expectTypeOf` tests pin that they do not convert into each other. The cost was mostly in tests, which is a good sign the types are doing work.
+- **Rule 11 is now a lint rule:** a `no-restricted-syntax` selector rejects SQL-looking string and template literals outside `packages/db/src/sql`. It immediately found the readiness query in the API, and its first draft also matched the summary text "Update an endpoint" until the match was made case-sensitive.
+- **Gates that were configured but not running:** the 90% domain coverage floor now runs in CI (`pnpm test:cov`; actual coverage of the five domain files is 100%), and knip runs in `pnpm check` and CI. Knip's first run found the long-unused `eslint-plugin-import-x`.
+- **Replay** now goes through the outbox like retries do: the guarded UPDATE and the outbox row commit together, and the direct enqueue is the fast path.
+- API keys can be created, listed and revoked through the API; the secret is returned once.
+- `docs/sql-exercises.md` has five exercises, and a test executes each solution so the document cannot drift from the schema.
+
 ## Not done
 
-- Phase 9: a deploy target, the GitHub Environment and the post-deploy smoke test, images pushed to GHCR, Dependabot.
-- `drizzle-kit`-independent SQL lint (squawk), Stryker, and a knip run.
-- The CI workflow has never run on GitHub; the same commands pass locally.
+- Phase 9: a deploy target, the GitHub Environment and the post-deploy smoke test, pushing images to GHCR. These need a GitHub repository and a hosting choice.
+- The CI workflows, branch protection and Dependabot config exist in `.github/` but have never run: there is no remote.
+- Playwright smoke test for the dashboard (component tests exist).
+- squawk migration lint (needs the binary), and Stryker (optional, nightly).
+- `ENCRYPTION_KEY_VERSION` is validated but not used: there is one key version, `v1`, and no rotation procedure yet.

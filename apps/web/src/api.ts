@@ -55,7 +55,7 @@ export const attempt = z.object({
 });
 export const stats = z.object({ deliveries: z.record(z.string(), z.number()) });
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
