@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { api, page, source } from './api';
+import { Copy, Empty } from './ui';
 
 const sourcePage = page(source);
 const created = source.extend({ verifySecret: z.string().optional() });
@@ -9,7 +10,10 @@ const created = source.extend({ verifySecret: z.string().optional() });
 export function Sources() {
   const client = useQueryClient();
   const [secret, setSecret] = useState<string | undefined>();
-  const q = useQuery({ queryKey: ['sources'], queryFn: () => api(sourcePage, 'GET', '/sources') });
+  const q = useQuery({
+    queryKey: ['sources'],
+    queryFn: () => api(sourcePage, 'GET', '/sources?limit=200'),
+  });
   const create = useMutation({
     mutationFn: (v: { name: string; signed: boolean }) => api(created, 'POST', '/sources', v),
     onSuccess: (s) => {
@@ -21,6 +25,7 @@ export function Sources() {
   return (
     <section>
       <form
+        className="toolbar"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -30,28 +35,38 @@ export function Sources() {
           e.currentTarget.reset();
         }}
       >
-        <input name="name" placeholder="source name" />{' '}
+        <input name="name" placeholder="New source name" />
         <label>
-          <input name="signed" type="checkbox" /> signed
-        </label>{' '}
-        <button>Create source</button>
+          <input name="signed" type="checkbox" /> require signatures
+        </label>
+        <button className="btn primary">Create source</button>
       </form>
       {secret !== undefined && (
-        <p>
-          Verification secret (shown once): <code>{secret}</code>
-        </p>
+        <div className="banner ok">
+          Verification secret, shown once: <code>{secret}</code> <Copy text={secret} />
+        </div>
       )}
-      {q.data?.items.map((s) => (
-        <p key={s.id}>
-          <strong>{s.name}</strong> {s.signed ? '(signed)' : '(unsigned)'}
-          <br />
-          <code>
-            POST {origin}/api/v1/ingest/{s.ingestKey}
-          </code>
-          <br />
-          <small>id {s.id}</small>
-        </p>
-      ))}
+      {q.data?.items.length === 0 && <Empty>No sources yet.</Empty>}
+      <div className="list">
+        {q.data?.items.map((s) => {
+          const url = `${origin}/api/v1/ingest/${s.ingestKey}`;
+          return (
+            <div key={s.id} className="card item">
+              <div className="row-flex">
+                <strong>{s.name}</strong>
+                <span className={`badge ${s.signed ? 'succeeded' : 'idle'}`}>
+                  {s.signed ? 'signed' : 'unsigned'}
+                </span>
+                <span className="grow" />
+                <Copy text={url} label="Copy ingest URL" />
+              </div>
+              <div className="mono muted" style={{ marginTop: 6, wordBreak: 'break-all' }}>
+                POST {url}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

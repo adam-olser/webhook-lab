@@ -23,7 +23,8 @@
     "seed": "tsx --env-file=.env apps/api/src/scripts/seed.ts",
     "receiver": "tsx tests/e2e/receiver.ts",
     "dev:web": "pnpm --filter @webhook-lab/web dev",
-    "dev": "sh -c 'trap \"kill 0\" EXIT; pnpm dev:api & pnpm dev:worker & pnpm dev:web & pnpm receiver & wait'"
+    "dev": "sh -c 'trap \"kill 0\" EXIT; pnpm dev:api & pnpm dev:worker & pnpm dev:web & pnpm receiver & wait'",
+    "traffic": "tsx --env-file=.env tests/e2e/traffic.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

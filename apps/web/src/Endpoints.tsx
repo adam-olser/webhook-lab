@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { api, endpoint, page, source } from './api';
+import { Copy, Empty } from './ui';
 
 const endpointPage = page(endpoint);
 const sourcePage = page(source);
@@ -11,37 +12,53 @@ export function Endpoints() {
   const client = useQueryClient();
   const [secret, setSecret] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
+  const [note, setNote] = useState<string | undefined>();
+  const refresh = () => client.invalidateQueries({ queryKey: ['endpoints'] });
   const q = useQuery({
     queryKey: ['endpoints'],
-    queryFn: () => api(endpointPage, 'GET', '/endpoints'),
+    queryFn: () => api(endpointPage, 'GET', '/endpoints?limit=200'),
   });
   const sources = useQuery({
     queryKey: ['sources'],
-    queryFn: () => api(sourcePage, 'GET', '/sources'),
+    queryFn: () => api(sourcePage, 'GET', '/sources?limit=200'),
   });
   const create = useMutation({
     mutationFn: (v: { name: string; targetUrl: string }) => api(created, 'POST', '/endpoints', v),
     onSuccess: (e) => {
       setSecret(e.signingSecret);
       setError(undefined);
-      void client.invalidateQueries({ queryKey: ['endpoints'] });
+      void refresh();
     },
     onError: (e) => {
-      setError(e.message);
+      setError(
+        e.message.includes('TARGET_URL_REJECTED')
+          ? 'That URL was rejected (private addresses are blocked unless ALLOW_PRIVATE_DESTINATIONS=true).'
+          : e.message,
+      );
     },
   });
   const subscribe = useMutation({
-    mutationFn: (v: { sourceId: string; endpointId: string }) =>
-      api(z.unknown(), 'PUT', `/sources/${v.sourceId}/subscriptions/${v.endpointId}`, {}),
+    mutationFn: (v: { sourceId: string; endpointId: string; filter: string | null }) =>
+      api(z.unknown(), 'PUT', `/sources/${v.sourceId}/subscriptions/${v.endpointId}`, {
+        eventTypeFilter: v.filter,
+      }),
+    onSuccess: () => {
+      setNote('Subscription saved.');
+    },
   });
   const toggle = useMutation({
     mutationFn: (v: { id: string; isActive: boolean }) =>
       api(endpoint, 'PATCH', `/endpoints/${v.id}`, { isActive: v.isActive }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['endpoints'] }),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api(z.unknown(), 'DELETE', `/endpoints/${id}`),
+    onSuccess: refresh,
   });
   return (
     <section>
       <form
+        className="toolbar"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -51,41 +68,78 @@ export function Endpoints() {
             create.mutate({ name, targetUrl });
         }}
       >
-        <input name="name" placeholder="name" />{' '}
-        <input name="targetUrl" placeholder="https://..." size={40} />{' '}
-        <button>Create endpoint</button>
+        <input name="name" placeholder="Name" />
+        <input name="targetUrl" placeholder="https://example.com/hook" size={42} />
+        <button className="btn primary">Create endpoint</button>
       </form>
-      {error !== undefined && <p style={{ color: 'crimson' }}>{error}</p>}
+      {error !== undefined && <div className="banner err">{error}</div>}
+      {note !== undefined && <div className="banner ok">{note}</div>}
       {secret !== undefined && (
-        <p>
-          Signing secret (shown once): <code>{secret}</code>
-        </p>
+        <div className="banner ok">
+          Signing secret, shown once: <code>{secret}</code> <Copy text={secret} />
+        </div>
       )}
-      {q.data?.items.map((e) => (
-        <p key={e.id}>
-          <strong>{e.name}</strong> → {e.targetUrl} ·{' '}
-          {e.isActive ? 'active' : `disabled (${e.disabledReason ?? '?'})`}{' '}
-          <button
-            onClick={() => {
-              toggle.mutate({ id: e.id, isActive: !e.isActive });
-            }}
-          >
-            {e.isActive ? 'Disable' : 'Enable'}
-          </button>{' '}
-          Subscribe to:{' '}
-          {sources.data?.items.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => {
-                subscribe.mutate({ sourceId: s.id, endpointId: e.id });
+      {q.data?.items.length === 0 && <Empty>No endpoints yet.</Empty>}
+      <div className="list">
+        {q.data?.items.map((e) => (
+          <div key={e.id} className="card item">
+            <div className="row-flex">
+              <strong>{e.name}</strong>
+              <span className={`badge ${e.isActive ? 'succeeded' : 'failed'}`}>
+                {e.isActive ? 'active' : `disabled: ${e.disabledReason ?? '?'}`}
+              </span>
+              <span className="grow" />
+              <button
+                className="btn small"
+                onClick={() => {
+                  toggle.mutate({ id: e.id, isActive: !e.isActive });
+                }}
+              >
+                {e.isActive ? 'Disable' : 'Enable'}
+              </button>
+              <button
+                className="btn small"
+                onClick={() => {
+                  remove.mutate(e.id);
+                }}
+              >
+                Archive
+              </button>
+            </div>
+            <div className="mono muted" style={{ margin: '6px 0' }}>
+              {e.targetUrl}
+            </div>
+            <form
+              className="row-flex"
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                const f = new FormData(ev.currentTarget);
+                const sourceId = f.get('source');
+                const filter = f.get('filter');
+                if (typeof sourceId === 'string' && sourceId !== '') {
+                  subscribe.mutate({
+                    sourceId,
+                    endpointId: e.id,
+                    filter: typeof filter === 'string' && filter !== '' ? filter : null,
+                  });
+                }
               }}
             >
-              {s.name}
-            </button>
-          ))}
-        </p>
-      ))}
-      {subscribe.isSuccess && <p>Subscribed.</p>}
+              <span className="muted">Subscribe to</span>
+              <select name="source">
+                <option value="">source…</option>
+                {sources.data?.items.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <input name="filter" placeholder="event type (empty = all)" />
+              <button className="btn small">Save</button>
+            </form>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

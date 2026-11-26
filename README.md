@@ -15,6 +15,17 @@ pnpm dev           # api :3000, worker, dashboard :5173, and a demo receiver :40
 
 Open http://localhost:5173, paste the API key, then send the `curl` command that `pnpm seed` printed. The event shows up under Events, with its delivery and attempts; the receiver prints the signed request it got. Stop the receiver or run `pnpm receiver 4000 503` to watch retries and backoff, and use Replay on a finished delivery.
 
+### Emulate traffic
+
+With `pnpm dev` running:
+
+```bash
+pnpm traffic                          # ~2 events/s for 60 s
+pnpm traffic --rate 10 --seconds 120  # heavier
+```
+
+It creates demo sources and endpoints through the API and sends mixed event types (`order.created`, `payment.failed`, `user.deleted`, ...). The receiver gives each endpoint a different personality: `reliable` always 200, `flaky` 35% 503 (retries, then succeeds), `broken` always 500 (keeps retrying with backoff), `rejecting` 400 (fails at once), `slow` 2.5 s. A signed source also resends some requests, which come back `200 duplicate`. Retries use `RETRY_BASE_MS=5000` locally so you see them within seconds; open the Deliveries tab and filter by status.
+
 Ports: api 3000, dashboard 5173, receiver 4000, api metrics 9100, worker metrics 9101.
 
 ## Commands

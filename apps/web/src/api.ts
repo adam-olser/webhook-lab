@@ -25,7 +25,13 @@ export const endpoint = z.object({
 export const event = z.object({
   id: z.string(),
   eventType: z.string().nullable(),
+  externalEventId: z.string().nullable(),
   receivedAt: z.string(),
+});
+export const eventDetail = event.extend({
+  payload: z.unknown(),
+  headers: z.unknown(),
+  requestId: z.string().nullable(),
 });
 export const delivery = z.object({
   id: z.string(),
@@ -37,6 +43,7 @@ export const delivery = z.object({
   nextAttemptAt: z.string().nullable(),
   lastError: z.string().nullable(),
 });
+export type Delivery = z.infer<typeof delivery>;
 export const attempt = z.object({
   attemptNumber: z.number(),
   trigger: z.string(),
