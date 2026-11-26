@@ -33,7 +33,13 @@ beforeAll(async () => {
     pool,
     queue,
     encryptionKey: KEY,
-    config: { LOG_LEVEL: 'info', INGRESS_BODY_LIMIT_BYTES: 1000, DELIVERY_MAX_ATTEMPTS: 8 },
+    apiKeyPepper: 'p'.repeat(32),
+    config: {
+      LOG_LEVEL: 'info',
+      INGRESS_BODY_LIMIT_BYTES: 1000,
+      DELIVERY_MAX_ATTEMPTS: 8,
+      ALLOW_PRIVATE_DESTINATIONS: false,
+    },
     logStream: { write: (l) => void logs.push(l) },
   });
 });

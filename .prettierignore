@@ -4,3 +4,4 @@ coverage
 node_modules
 docs/decisions
 docs
+apps/api/openapi.json

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts"
+    "dev": "tsx watch src/server.ts",
+    "create-key": "tsx src/scripts/create-api-key.ts"
   },
   "dependencies": {
     "@webhook-lab/core": "workspace:*",
@@ -11,7 +12,8 @@
     "bullmq": "^6.7.10",
     "fastify": "^5.12.8",
     "ioredis": "^6.1.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1"

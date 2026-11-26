@@ -50,6 +50,7 @@ describe('walking skeleton: ingest, delivery, attempt, succeeded', () => {
       queue,
       send: createUndiciSender({ allowPrivate: true }),
       encryptionKey: KEY,
+      apiKeyPepper: 'p'.repeat(32),
       policy: { baseMs: 30_000, capMs: 3_600_000, retryAfterMaxMs: 3_600_000 },
       random: () => 1,
       config: { DELIVERY_TIMEOUT_MS: 5000 },
@@ -60,10 +61,12 @@ describe('walking skeleton: ingest, delivery, attempt, succeeded', () => {
       pool,
       queue,
       encryptionKey: KEY,
+      apiKeyPepper: 'p'.repeat(32),
       config: {
         LOG_LEVEL: 'silent',
         INGRESS_BODY_LIMIT_BYTES: 1_048_576,
         DELIVERY_MAX_ATTEMPTS: 8,
+        ALLOW_PRIVATE_DESTINATIONS: false,
       },
     });
     close = async () => {

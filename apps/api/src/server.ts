@@ -12,6 +12,7 @@ const app = buildApp({
   queue,
   config,
   encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
+  apiKeyPepper: config.API_KEY_HASH_SECRET,
 });
 
 const shutdown = (): void => {

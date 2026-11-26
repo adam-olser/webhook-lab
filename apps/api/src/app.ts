@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AppError,
+  ERROR_CODES,
   decryptSecret,
   extractEventType,
   verifyWebhook,
@@ -9,6 +11,10 @@ import {
 import { findSourceByIngestKey, ingestEvent, withTx } from '@webhook-lab/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type pg from 'pg';
+import { createAuthenticator } from './auth';
+import { buildOpenApi, registerRoutes } from './route';
+import { inspectionRoutes } from './routes/inspection';
+import { managementRoutes } from './routes/management';
 
 /** Allowlist only: signature headers and credentials are never stored (rules §3.19). */
 const STORED_HEADERS = [
@@ -29,7 +35,14 @@ export interface AppDeps {
   readonly pool: pg.Pool;
   readonly queue: Queue;
   readonly encryptionKey: Buffer;
-  readonly config: Pick<Config, 'LOG_LEVEL' | 'INGRESS_BODY_LIMIT_BYTES' | 'DELIVERY_MAX_ATTEMPTS'>;
+  readonly apiKeyPepper: string;
+  readonly config: Pick<
+    Config,
+    | 'LOG_LEVEL'
+    | 'INGRESS_BODY_LIMIT_BYTES'
+    | 'DELIVERY_MAX_ATTEMPTS'
+    | 'ALLOW_PRIVATE_DESTINATIONS'
+  >;
   /** Tests capture log lines here. */
   readonly logStream?: { write(line: string): void };
 }
@@ -51,6 +64,7 @@ export function buildApp({
   pool,
   queue,
   encryptionKey,
+  apiKeyPepper,
   config,
   logStream,
 }: AppDeps): FastifyInstance {
@@ -74,6 +88,16 @@ export function buildApp({
   });
 
   app.setErrorHandler((err, req, reply) => {
+    if (err instanceof AppError) {
+      const body = {
+        error: {
+          code: err.code,
+          requestId: req.id,
+          ...(err.details === undefined ? {} : { details: err.details }),
+        },
+      };
+      return reply.code(ERROR_CODES[err.code]).send(body);
+    }
     const status =
       typeof err === 'object' &&
       err !== null &&
@@ -86,6 +110,14 @@ export function buildApp({
     req.log.error({ err }, 'unhandled error');
     return reply.code(500).send(error('INTERNAL', req.id));
   });
+
+  const routes = [
+    ...managementRoutes({ pool, encryptionKey, config }),
+    ...inspectionRoutes({ pool, queue, config }),
+  ];
+  registerRoutes(app, routes, createAuthenticator(pool, apiKeyPepper));
+  const openapi = buildOpenApi(routes);
+  app.get('/api/v1/openapi.json', () => openapi);
 
   app.get('/api/v1/health/live', () => ({ status: 'ok' }));
 

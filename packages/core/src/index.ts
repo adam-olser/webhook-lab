@@ -6,3 +6,11 @@ export { isBlockedIp } from './shared/ip-policy';
 export { parseTargetUrl, type TargetUrlResult } from './routing/domain/target-url';
 export { Secret, encryptSecret, decryptSecret, safeEqual } from './shared/crypto';
 export { signWebhook, verifyWebhook, type VerifyResult } from './shared/standard-webhooks';
+export {
+  generateApiKey,
+  generateIngestKey,
+  generateWebhookSecret,
+  hashApiKeySecret,
+  parseApiKey,
+} from './shared/api-key';
+export { AppError, ERROR_CODES, type ErrorCode } from './shared/errors';

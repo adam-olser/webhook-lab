@@ -3,5 +3,8 @@ export * as schema from './schema/index';
 export * from './sql/deliveries';
 export * from './sql/ingest';
 export * from './sql/work';
+export * from './sql/management';
+export * from './sql/inspection';
+export { encodeCursor, decodeCursor, type Page } from './sql/page';
 export type { Queryable } from './sql/query';
 export { withTx } from './tx';
