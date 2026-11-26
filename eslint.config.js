@@ -19,7 +19,9 @@ export default defineConfig(
   {
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['*.config.ts', '*.config.js', '*.cjs'] },
+        projectService: {
+          allowDefaultProject: ['*.config.ts', '*.config.js', 'packages/*/*.config.ts'],
+        },
       },
     },
     rules: {

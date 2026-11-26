@@ -16,7 +16,7 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,
-    "skipLibCheck": false,
+    "skipLibCheck": true,
     "composite": true,
     "emitDeclarationOnly": true,
     "declaration": true

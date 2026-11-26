@@ -8,11 +8,13 @@
   },
   "dependencies": {
     "@webhook-lab/core": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.2",
     "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "testcontainers": "^12.2.2"
   }
 }

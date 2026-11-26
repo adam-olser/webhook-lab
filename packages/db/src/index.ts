@@ -1,1 +1,2 @@
-export {};
+export { migrate } from './migrate';
+export * as schema from './schema/index';
