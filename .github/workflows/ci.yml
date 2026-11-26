@@ -21,6 +21,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
+      - run: pnpm knip
+      - run: pnpm --filter @webhook-lab/web build
 
   architecture:
     runs-on: ubuntu-latest
@@ -40,7 +42,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - run: pnpm test:cov # 90% lines and branches on core/**/domain
 
   integration-db:
     runs-on: ubuntu-latest
@@ -51,6 +53,18 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:int
+
+  commitlint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
 
   security:
     runs-on: ubuntu-latest
@@ -105,6 +119,19 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: docker build --build-arg APP=api -t webhook-lab-api .
       - run: docker build --build-arg APP=worker --build-arg ENTRY=worker -t webhook-lab-worker .
+      - name: Scan images (fail on fixable high and critical)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: webhook-lab-api
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: webhook-lab-worker
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
       - name: Production image must refuse ALLOW_PRIVATE_DESTINATIONS (test 15)
         run: |
           for image in webhook-lab-api webhook-lab-worker; do
@@ -130,5 +157,3 @@ jobs:
         env: { RECEIVER_HOST: 172.17.0.1 }
       - if: failure()
         run: docker compose --profile app logs
-
-  # Still to come: web (phase 8).
