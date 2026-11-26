@@ -6,6 +6,7 @@ import {
   claimDelivery,
   dueDeliveryIds,
   recordAttempt,
+  purgeOldEvents,
   replayDelivery,
   scheduleDeliveries,
   type AttemptRecord,
@@ -185,5 +186,32 @@ describe('scheduleDeliveries', () => {
   it('is idempotent per (event, endpoint)', async () => {
     await newDelivery();
     expect(await scheduleDeliveries(pool, seed.eventId, [seed.endpointId], 8)).toEqual([]);
+  });
+});
+
+describe('retention', () => {
+  it('purges old finished history and keeps recent events and anything in flight', async () => {
+    const done = await newDelivery();
+    await claimDelivery(pool, done);
+    await recordAttempt(pool, { id: done, attemptNumber: 1, trigger: 'initial' }, attempt, {
+      next: 'succeeded',
+    });
+    await pool.query(`UPDATE events SET received_at = now() - interval '40 days'`);
+    const inFlight = await pool.query<{ id: string }>(
+      `INSERT INTO events (source_id, raw_body, received_at) VALUES ($1, '\\x7b7d', now() - interval '40 days') RETURNING id`,
+      [seed.sourceId],
+    );
+    await scheduleDeliveries(pool, inFlight.rows[0]?.id ?? '', [seed.endpointId], 8); // pending: kept
+    const recent = await pool.query(
+      `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d')`,
+      [seed.sourceId],
+    );
+    expect(recent.rowCount).toBe(1);
+
+    expect(await purgeOldEvents(pool, 30)).toBe(1);
+    const left = await pool.query<{ n: string }>(`SELECT (SELECT count(*) FROM events) AS n`);
+    expect(left.rows[0]?.n).toBe('2');
+    const attempts = await pool.query<{ n: string }>(`SELECT count(*) AS n FROM delivery_attempts`);
+    expect(attempts.rows[0]?.n).toBe('0');
   });
 });

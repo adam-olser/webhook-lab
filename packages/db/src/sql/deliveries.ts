@@ -203,3 +203,22 @@ export async function cancelClaimed(
   );
   return rows.length > 0;
 }
+
+/**
+ * Retention: the only hard delete (rules §3.14). Removes finished history older than `days`,
+ * never anything still in flight, in FK order. Returns the number of events removed.
+ */
+export async function purgeOldEvents(db: Queryable, days: number): Promise<number> {
+  const old = `SELECT e.id FROM events e
+     WHERE e.received_at < now() - ($1::int * interval '1 day')
+       AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id AND d.status IN ('pending','processing'))`;
+  await db.query(
+    `DELETE FROM delivery_attempts WHERE delivery_id IN (SELECT id FROM deliveries WHERE event_id IN (${old}))`,
+    [days],
+  );
+  await db.query(`DELETE FROM deliveries WHERE event_id IN (${old})`, [days]);
+  const rows = await select(db, idRow, `DELETE FROM events WHERE id IN (${old}) RETURNING id`, [
+    days,
+  ]);
+  return rows.length;
+}

@@ -4,6 +4,7 @@ import { createUndiciSender } from './http/sender';
 import { processDelivery, type WorkerDeps } from './process-delivery';
 import { createBullQueue, startConsumer } from './queue';
 import { startDispatcher } from './dispatcher';
+import { startRetention } from './retention';
 import { startSweeper } from './sweeper';
 
 const config = loadConfig();
@@ -32,10 +33,12 @@ const deps: WorkerDeps = {
 const consumer = startConsumer(connection, (id) => processDelivery(deps, id));
 const stopSweeper = startSweeper(deps, deps.log);
 const stopDispatcher = startDispatcher(deps, deps.log);
+const stopRetention = startRetention(pool, config.RETENTION_DAYS, deps.log);
 
 const shutdown = (): void => {
   stopSweeper();
   stopDispatcher();
+  stopRetention();
   void consumer
     .close()
     .then(() => queue.close())

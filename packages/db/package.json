@@ -17,5 +17,8 @@
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "testcontainers": "^12.2.2"
+  },
+  "scripts": {
+    "perf": "tsx src/perf/perf.ts"
   }
 }

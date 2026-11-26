@@ -114,6 +114,12 @@ export const events = pgTable(
     uniqueIndex('events_source_external_id_uq')
       .on(t.sourceId, t.externalEventId)
       .where(sql`${t.externalEventId} IS NOT NULL`),
+    index('events_source_received_idx').on(
+      t.sourceId,
+      t.receivedAt.desc().nullsFirst(),
+      t.id.desc().nullsFirst(),
+    ),
+    index('events_received_idx').on(t.receivedAt.desc().nullsFirst(), t.id.desc().nullsFirst()),
   ],
 );
 
@@ -156,7 +162,18 @@ export const deliveries = pgTable(
       'deliveries_attempts_within_limit',
       sql`${t.attemptCount} >= 0 AND ${t.attemptCount} <= ${t.attemptLimit}`,
     ),
-    index('deliveries_endpoint_idx').on(t.endpointId),
+    // Each index below is justified by a plan in docs/perf/phase-7.md.
+    index('deliveries_due_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'pending'`),
+    index('deliveries_lease_idx')
+      .on(t.lockedUntil)
+      .where(sql`${t.status} = 'processing'`),
+    index('deliveries_endpoint_created_idx').on(
+      t.endpointId,
+      t.createdAt.desc().nullsFirst(),
+      t.id.desc().nullsFirst(),
+    ),
   ],
 );
 
