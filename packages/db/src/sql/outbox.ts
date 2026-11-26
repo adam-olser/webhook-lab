@@ -1,10 +1,14 @@
+import { deliveryIdSchema, type DeliveryId } from '@webhook-lab/core';
 import type pg from 'pg';
 import { z } from 'zod';
 import { select, type Queryable } from './query';
 import { withTx } from '../tx';
 
 /** Rows are written in the same transaction as the state change they announce (ADR 9). */
-export async function insertOutbox(db: Queryable, deliveryIds: readonly string[]): Promise<void> {
+export async function insertOutbox(
+  db: Queryable,
+  deliveryIds: readonly DeliveryId[],
+): Promise<void> {
   if (deliveryIds.length === 0) return;
   await db.query(
     `INSERT INTO outbox_messages (message_type, payload)
@@ -16,7 +20,7 @@ export async function insertOutbox(db: Queryable, deliveryIds: readonly string[]
 /** Best effort after a successful direct enqueue; a miss only causes a harmless duplicate job. */
 export async function markOutboxPublished(
   db: Queryable,
-  deliveryIds: readonly string[],
+  deliveryIds: readonly DeliveryId[],
 ): Promise<void> {
   if (deliveryIds.length === 0) return;
   await db.query(
@@ -27,7 +31,11 @@ export async function markOutboxPublished(
   );
 }
 
-const pending = z.object({ id: z.string(), delivery_id: z.string(), delay_ms: z.coerce.number() });
+const pending = z.object({
+  id: z.string(),
+  delivery_id: deliveryIdSchema,
+  delay_ms: z.coerce.number(),
+});
 
 /**
  * Publishes unpublished messages. FOR UPDATE SKIP LOCKED is right here (unlike in the sweeper):
@@ -36,7 +44,7 @@ const pending = z.object({ id: z.string(), delivery_id: z.string(), delay_ms: z.
  */
 export async function dispatchOutbox(
   pool: pg.Pool,
-  enqueue: (deliveryId: string, delayMs: number) => Promise<void>,
+  enqueue: (deliveryId: DeliveryId, delayMs: number) => Promise<void>,
   batch = 100,
 ): Promise<number> {
   return withTx(pool, async (tx) => {

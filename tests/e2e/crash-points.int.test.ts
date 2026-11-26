@@ -1,6 +1,11 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { encryptSecret, type Queue } from '../../packages/core/src/index';
+import {
+  encryptSecret,
+  eventIdSchema,
+  type DeliveryId,
+  type Queue,
+} from '../../packages/core/src/index';
 import {
   claimDelivery,
   dispatchOutbox,
@@ -31,7 +36,7 @@ const receiver = createServer((req, res) => {
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
 let pool: pg.Pool;
 let seed: Seed;
-const jobs: string[] = [];
+const jobs: DeliveryId[] = [];
 let redisDown = false;
 const queue: Queue = {
   enqueue: (id) => {
@@ -89,8 +94,13 @@ const unpublished = async () =>
       )
     ).rows[0]?.n,
   );
+const first = <T>(xs: readonly T[]): T => {
+  const x = xs[0];
+  if (x === undefined) throw new Error('expected one element');
+  return x;
+};
 const newDelivery = async (limit = 8) => {
-  const [id = ''] = await scheduleDeliveries(pool, seed.eventId, [seed.endpointId], limit);
+  const id = first(await scheduleDeliveries(pool, seed.eventId, [seed.endpointId], limit));
   return id;
 };
 
@@ -171,13 +181,15 @@ describe('crash points', () => {
   });
 
   it('concurrent dispatchers take disjoint batches (SKIP LOCKED)', async () => {
-    const ids: string[] = [];
+    const ids: DeliveryId[] = [];
     for (let n = 0; n < 20; n++) {
       const ev = await pool.query<{ id: string }>(
         `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d') RETURNING id`,
         [seed.sourceId],
       );
-      const [id = ''] = await scheduleDeliveries(pool, ev.rows[0]?.id ?? '', [seed.endpointId], 8);
+      const id = first(
+        await scheduleDeliveries(pool, eventIdSchema.parse(ev.rows[0]?.id), [seed.endpointId], 8),
+      );
       ids.push(id);
     }
     await insertOutbox(pool, ids);
@@ -211,7 +223,7 @@ describe('crash points', () => {
     expect(jobs).toHaveLength(0);
     redisDown = false;
     expect(await sweepOnce({ pool, queue })).toBe(1);
-    const [id = ''] = jobs;
+    const id = first(jobs);
     await processDelivery(deps(), id);
     expect((await row(id))?.status).toBe('succeeded');
     await app.close();
@@ -227,13 +239,15 @@ describe('crash points', () => {
 
 describe('three workers', () => {
   it('thirty deliveries and a duplicated job storm end with every delivery succeeded once per claim', async () => {
-    const ids: string[] = [];
+    const ids: DeliveryId[] = [];
     for (let n = 0; n < 30; n++) {
       const ev = await pool.query<{ id: string }>(
         `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d') RETURNING id`,
         [seed.sourceId],
       );
-      const [id = ''] = await scheduleDeliveries(pool, ev.rows[0]?.id ?? '', [seed.endpointId], 8);
+      const id = first(
+        await scheduleDeliveries(pool, eventIdSchema.parse(ev.rows[0]?.id), [seed.endpointId], 8),
+      );
       ids.push(id);
     }
     // Every delivery is enqueued three times and handled by three concurrent workers.

@@ -1,3 +1,4 @@
+import { eventIdSchema, type DeliveryId } from '@webhook-lab/core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { seedBase, type Seed } from '../testing/fixtures';
@@ -36,7 +37,7 @@ const attempt: AttemptRecord = {
   responseStatus: 200,
   durationMs: 5,
 };
-const newDelivery = async (limit = 8): Promise<string> => {
+const newDelivery = async (limit = 8): Promise<DeliveryId> => {
   const [id] = await scheduleDeliveries(pool, seed.eventId, [seed.endpointId], limit);
   if (!id) throw new Error('no delivery');
   return id;
@@ -201,7 +202,7 @@ describe('retention', () => {
       `INSERT INTO events (source_id, raw_body, received_at) VALUES ($1, '\\x7b7d', now() - interval '40 days') RETURNING id`,
       [seed.sourceId],
     );
-    await scheduleDeliveries(pool, inFlight.rows[0]?.id ?? '', [seed.endpointId], 8); // pending: kept
+    await scheduleDeliveries(pool, eventIdSchema.parse(inFlight.rows[0]?.id), [seed.endpointId], 8); // pending: kept
     const recent = await pool.query(
       `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d')`,
       [seed.sourceId],

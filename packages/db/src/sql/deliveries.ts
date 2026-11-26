@@ -1,3 +1,9 @@
+import {
+  deliveryIdSchema,
+  type DeliveryId,
+  type EndpointId,
+  type EventId,
+} from '@webhook-lab/core';
 import { z } from 'zod';
 import { select, type Queryable } from './query';
 
@@ -7,6 +13,7 @@ const claimed = z.object({
   pending_trigger: z.enum(['initial', 'retry', 'replay']),
 });
 const idRow = z.object({ id: z.string() });
+const deliveryRow = z.object({ id: deliveryIdSchema });
 
 export type ClaimResult =
   | {
@@ -24,7 +31,7 @@ const DUE_OR_EXPIRED = `((status = 'pending' AND next_attempt_at <= now())
 /** One guarded statement decides who runs (rules §3.12, ADR 3). */
 export async function claimDelivery(
   db: Queryable,
-  id: string,
+  id: DeliveryId,
   leaseSeconds = 60,
 ): Promise<ClaimResult> {
   const [row] = await select(
@@ -82,7 +89,7 @@ export type Transition =
  */
 export async function recordAttempt(
   db: Queryable,
-  d: { id: string; attemptNumber: number; trigger: string },
+  d: { id: DeliveryId; attemptNumber: number; trigger: string },
   a: AttemptRecord,
   t: Transition,
 ): Promise<boolean> {
@@ -157,14 +164,14 @@ export async function replayDelivery(
 /** Creates pending deliveries for an event; runs inside the ingest transaction. */
 export async function scheduleDeliveries(
   db: Queryable,
-  eventId: string,
-  endpointIds: readonly string[],
+  eventId: EventId,
+  endpointIds: readonly EndpointId[],
   attemptLimit: number,
-): Promise<string[]> {
+): Promise<DeliveryId[]> {
   if (endpointIds.length === 0) return [];
   const rows = await select(
     db,
-    idRow,
+    deliveryRow,
     `INSERT INTO deliveries (event_id, endpoint_id, attempt_limit)
      SELECT $1, unnest($2::uuid[]), $3
      ON CONFLICT (event_id, endpoint_id) DO NOTHING
@@ -175,10 +182,10 @@ export async function scheduleDeliveries(
 }
 
 /** Ids of deliveries that are due or whose lease expired; the claim still decides. */
-export async function dueDeliveryIds(db: Queryable, limit: number): Promise<string[]> {
+export async function dueDeliveryIds(db: Queryable, limit: number): Promise<DeliveryId[]> {
   const rows = await select(
     db,
-    idRow,
+    deliveryRow,
     `SELECT id FROM deliveries WHERE ${DUE_OR_EXPIRED} ORDER BY next_attempt_at NULLS LAST LIMIT $1`,
     [limit],
   );

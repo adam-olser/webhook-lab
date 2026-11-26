@@ -1,10 +1,18 @@
+import {
+  endpointIdSchema,
+  eventIdSchema,
+  sourceIdSchema,
+  type EndpointId,
+  type EventId,
+  type SourceId,
+} from '@webhook-lab/core';
 import type { Queryable } from '../sql/query';
 
 export interface Seed {
   userId: string;
-  sourceId: string;
-  endpointId: string;
-  eventId: string;
+  sourceId: SourceId;
+  endpointId: EndpointId;
+  eventId: EventId;
 }
 
 async function id(client: Queryable, sql: string, params: unknown[] = []): Promise<string> {
@@ -45,5 +53,10 @@ export async function seedBase(
     `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d') RETURNING id`,
     [sourceId],
   );
-  return { userId, sourceId, endpointId, eventId };
+  return {
+    userId,
+    sourceId: sourceIdSchema.parse(sourceId),
+    endpointId: endpointIdSchema.parse(endpointId),
+    eventId: eventIdSchema.parse(eventId),
+  };
 }

@@ -1,9 +1,10 @@
+import { deliveryIdSchema, eventIdSchema } from '@webhook-lab/core';
 import { z } from 'zod';
 import { select, type Queryable } from './query';
 
 const work = z.object({
-  delivery_id: z.string(),
-  event_id: z.string(),
+  delivery_id: deliveryIdSchema,
+  event_id: eventIdSchema,
   raw_body: z.instanceof(Buffer),
   content_type: z.string().nullable(),
   target_url: z.string(),

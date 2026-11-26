@@ -1,4 +1,4 @@
-import { AppError, type Config, type Queue } from '@webhook-lab/core';
+import { AppError, deliveryIdSchema, type Config, type Queue } from '@webhook-lab/core';
 import {
   attemptSchema,
   deliverySchema,
@@ -96,7 +96,7 @@ export function inspectionRoutes(d: InspectionDeps): Route[] {
       method: 'POST',
       path: '/deliveries/:id/replay',
       summary: 'Replay a finished delivery',
-      params: id,
+      params: z.object({ id: deliveryIdSchema }),
       status: 202,
       response: deliverySchema,
       handler: async ({ params, userId }) => {

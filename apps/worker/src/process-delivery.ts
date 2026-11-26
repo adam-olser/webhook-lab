@@ -4,6 +4,7 @@ import {
   decryptSecret,
   signWebhook,
   type Config,
+  type DeliveryId,
   type Queue,
   type RetryPolicy,
 } from '@webhook-lab/core';
@@ -33,7 +34,7 @@ export interface WorkerDeps {
 }
 
 /** Job handler: expected failures are recorded as outcomes, never thrown (rules §3.8). */
-export async function processDelivery(deps: WorkerDeps, deliveryId: string): Promise<void> {
+export async function processDelivery(deps: WorkerDeps, deliveryId: DeliveryId): Promise<void> {
   const claim = await claimDelivery(deps.pool, deliveryId);
   if (claim.kind !== 'claimed') {
     deps.log('delivery not claimed', { deliveryId, reason: claim.kind });

@@ -6,6 +6,7 @@ import {
   extractEventType,
   verifyWebhook,
   type Config,
+  type DeliveryId,
   type Queue,
 } from '@webhook-lab/core';
 import { findSourceByIngestKey, ingestEvent, markOutboxPublished, withTx } from '@webhook-lab/db';
@@ -237,7 +238,7 @@ export function buildApp({
 
         // After commit: the fast path. A failed enqueue is logged; the outbox dispatcher and the
         // sweeper recover it (ingest step 6).
-        const published: string[] = [];
+        const published: DeliveryId[] = [];
         for (const id of result.deliveryIds) {
           try {
             await queue.enqueue(id);

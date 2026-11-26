@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { encryptSecret, verifyWebhook, type Queue } from '@webhook-lab/core';
+import { encryptSecret, verifyWebhook, type DeliveryId, type Queue } from '@webhook-lab/core';
 import { scheduleDeliveries } from '@webhook-lab/db';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -69,7 +69,7 @@ beforeEach(async () => {
   seed = await seedBase(pool, url, encryptSecret(SECRET, KEY));
 });
 
-const newDelivery = async (): Promise<string> => {
+const newDelivery = async (): Promise<DeliveryId> => {
   const [id] = await scheduleDeliveries(pool, seed.eventId, [seed.endpointId], 3);
   if (!id) throw new Error('no delivery');
   return id;

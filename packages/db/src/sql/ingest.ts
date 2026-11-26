@@ -1,16 +1,24 @@
+import {
+  endpointIdSchema,
+  eventIdSchema,
+  sourceIdSchema,
+  type DeliveryId,
+  type EventId,
+  type SourceId,
+} from '@webhook-lab/core';
 import { z } from 'zod';
 import { select, type Queryable } from './query';
 import { scheduleDeliveries } from './deliveries';
 import { insertOutbox } from './outbox';
 
-const idRow = z.object({ id: z.string() });
+const idRow = z.object({ id: eventIdSchema });
 const sourceRow = z.object({
-  id: z.string(),
+  id: sourceIdSchema,
   verify_secret_encrypted: z.string().nullable(),
   previous_verify_secret_encrypted: z.string().nullable(),
   previous_valid: z.boolean(),
 });
-const endpointRow = z.object({ endpoint_id: z.string() });
+const endpointRow = z.object({ endpoint_id: endpointIdSchema });
 
 export type SourceForIngest = z.infer<typeof sourceRow>;
 
@@ -31,7 +39,7 @@ export async function findSourceByIngestKey(
 }
 
 export interface IngestInput {
-  readonly sourceId: string;
+  readonly sourceId: SourceId;
   /** Only set for signed sources: an unsigned sender could choose it to poison dedupe. */
   readonly externalEventId: string | undefined;
   readonly rawBody: Buffer;
@@ -44,8 +52,8 @@ export interface IngestInput {
 }
 
 export type IngestResult =
-  | { readonly kind: 'accepted'; readonly eventId: string; readonly deliveryIds: string[] }
-  | { readonly kind: 'duplicate'; readonly eventId: string };
+  | { readonly kind: 'accepted'; readonly eventId: EventId; readonly deliveryIds: DeliveryId[] }
+  | { readonly kind: 'duplicate'; readonly eventId: EventId };
 
 /** Event plus its deliveries, in the caller's transaction (ingest step 5). */
 export async function ingestEvent(db: Queryable, i: IngestInput): Promise<IngestResult> {

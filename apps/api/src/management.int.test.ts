@@ -1,4 +1,4 @@
-import { generateApiKey, type Queue } from '@webhook-lab/core';
+import { endpointIdSchema, eventIdSchema, generateApiKey, type Queue } from '@webhook-lab/core';
 import { createUserWithApiKey, scheduleDeliveries } from '@webhook-lab/db';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -138,7 +138,12 @@ describe('sources and endpoints', () => {
       `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d') RETURNING id`,
       [s.id],
     );
-    await scheduleDeliveries(pool, ev.rows[0]?.id ?? '', [e.id ?? ''], 8);
+    await scheduleDeliveries(
+      pool,
+      eventIdSchema.parse(ev.rows[0]?.id),
+      [endpointIdSchema.parse(e.id)],
+      8,
+    );
     expect((await call('DELETE', `/endpoints/${e.id ?? ''}`)).statusCode).toBe(204);
     const d = await pool.query('SELECT status FROM deliveries');
     expect(d.rows).toEqual([{ status: 'cancelled' }]);
@@ -196,8 +201,13 @@ describe('pagination, inspection and replay', () => {
       `INSERT INTO events (source_id, event_type, raw_body) VALUES ($1, 'x', '\\x7b7d') RETURNING id`,
       [s.id],
     );
-    const eventId = ev.rows[0]?.id ?? '';
-    const [deliveryId = ''] = await scheduleDeliveries(pool, eventId, [e.id ?? ''], 2);
+    const eventId = eventIdSchema.parse(ev.rows[0]?.id);
+    const [deliveryId = ''] = await scheduleDeliveries(
+      pool,
+      eventId,
+      [endpointIdSchema.parse(e.id)],
+      2,
+    );
     await pool.query(
       `UPDATE deliveries SET status='failed', attempt_count=2, next_attempt_at=NULL`,
     );
