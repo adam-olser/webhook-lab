@@ -10,6 +10,8 @@ import {
 import {
   cancelClaimed,
   claimDelivery,
+  insertOutbox,
+  markOutboxPublished,
   loadDeliveryWork,
   recordAttempt,
   withTx,
@@ -76,8 +78,8 @@ export async function processDelivery(deps: WorkerDeps, deliveryId: string): Pro
     deps.random,
   );
 
-  const recorded = await withTx(deps.pool, (tx) =>
-    recordAttempt(
+  const recorded = await withTx(deps.pool, async (tx) => {
+    const ok = await recordAttempt(
       tx,
       { id: deliveryId, attemptNumber: claim.attemptNumber, trigger: claim.trigger },
       {
@@ -91,13 +93,25 @@ export async function processDelivery(deps: WorkerDeps, deliveryId: string): Pro
         durationMs: report.durationMs,
       },
       decision,
-    ),
-  ); // false: guard mismatch, another worker took over; nothing was written
+    );
+    // The retry announcement commits with the state change (outbox, ADR 9).
+    if (ok && decision.next === 'pending') await insertOutbox(tx, [deliveryId]);
+    return ok; // false: guard mismatch, another worker took over; nothing was written
+  });
   if (!recorded) {
     deps.log('lease lost, result dropped', { deliveryId });
     return;
   }
   if (decision.next === 'pending') {
-    await deps.queue.enqueue(deliveryId, { delayMs: decision.nextAttemptInMs });
+    // Fast path; if Redis is down the outbox dispatcher or the sweeper publishes it later.
+    try {
+      await deps.queue.enqueue(deliveryId, { delayMs: decision.nextAttemptInMs });
+      await markOutboxPublished(deps.pool, [deliveryId]);
+    } catch (e: unknown) {
+      deps.log('retry enqueue failed, left to the outbox', {
+        deliveryId,
+        err: e instanceof Error ? e.message : String(e),
+      });
+    }
   }
 }

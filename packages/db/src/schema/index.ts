@@ -187,3 +187,19 @@ export const deliveryAttempts = pgTable(
     ),
   ],
 );
+
+export const outboxMessages = pgTable(
+  'outbox_messages',
+  {
+    id: id(),
+    messageType: text('message_type').notNull(),
+    payload: jsonb().notNull(),
+    createdAt: createdAt(),
+    publishedAt: ts('published_at'),
+  },
+  (t) => [
+    index('outbox_unpublished_idx')
+      .on(t.createdAt)
+      .where(sql`${t.publishedAt} IS NULL`),
+  ],
+);

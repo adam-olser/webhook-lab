@@ -54,6 +54,7 @@ beforeEach(async () => {
   failEnqueue = false;
   seed = await seedBase(pool);
   await pool.query('DELETE FROM events'); // start each test with no events
+  await pool.query('TRUNCATE outbox_messages');
 });
 
 const sign = (id: string, body: string, ts = Math.floor(Date.now() / 1000)) => ({
@@ -95,6 +96,18 @@ describe('ingest', () => {
     failEnqueue = true;
     expect((await post('{}')).statusCode).toBe(202);
     expect(await count('deliveries')).toBe(1);
+    // The announcement stays in the outbox until the dispatcher publishes it.
+    const o = await pool.query('SELECT published_at FROM outbox_messages');
+    expect(o.rows).toEqual([{ published_at: null }]);
+  });
+
+  it('marks the outbox row published after a successful fast-path enqueue', async () => {
+    expect((await post('{}')).statusCode).toBe(202);
+    const o = await pool.query<{ published_at: Date | null }>(
+      'SELECT published_at FROM outbox_messages',
+    );
+    expect(o.rows).toHaveLength(1);
+    expect(o.rows[0]?.published_at).toBeInstanceOf(Date);
   });
 
   it('404 for an unknown key, 415 for an unsupported type, 413 over the limit', async () => {

@@ -8,7 +8,7 @@ import {
   type Config,
   type Queue,
 } from '@webhook-lab/core';
-import { findSourceByIngestKey, ingestEvent, withTx } from '@webhook-lab/db';
+import { findSourceByIngestKey, ingestEvent, markOutboxPublished, withTx } from '@webhook-lab/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { createAuthenticator } from './auth';
@@ -176,14 +176,18 @@ export function buildApp({
       return reply.code(200).send({ eventId: result.eventId, duplicate: true });
     }
 
-    // After commit: a failed enqueue is logged, the sweeper recovers (ingest step 6).
+    // After commit: the fast path. A failed enqueue is logged; the outbox dispatcher and the
+    // sweeper recover it (ingest step 6).
+    const published: string[] = [];
     for (const id of result.deliveryIds) {
       try {
         await queue.enqueue(id);
+        published.push(id);
       } catch (e: unknown) {
         req.log.error({ err: e, deliveryId: id }, 'enqueue failed after commit');
       }
     }
+    await markOutboxPublished(pool, published).catch(() => undefined); // a miss only duplicates a job
     return reply.code(202).send({ eventId: result.eventId });
   });
 

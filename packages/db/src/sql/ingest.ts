@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { select, type Queryable } from './query';
 import { scheduleDeliveries } from './deliveries';
+import { insertOutbox } from './outbox';
 
 const idRow = z.object({ id: z.string() });
 const sourceRow = z.object({
@@ -93,5 +94,6 @@ export async function ingestEvent(db: Queryable, i: IngestInput): Promise<Ingest
     endpoints.map((e) => e.endpoint_id),
     i.attemptLimit,
   );
+  await insertOutbox(db, deliveryIds);
   return { kind: 'accepted', eventId: event.id, deliveryIds };
 }

@@ -5,6 +5,7 @@ export * from './sql/ingest';
 export * from './sql/work';
 export * from './sql/management';
 export * from './sql/inspection';
+export * from './sql/outbox';
 export { encodeCursor, decodeCursor, type Page } from './sql/page';
 export type { Queryable } from './sql/query';
 export { withTx } from './tx';

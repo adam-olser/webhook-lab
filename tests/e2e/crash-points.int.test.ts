@@ -1,7 +1,12 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { encryptSecret, type Queue } from '../../packages/core/src/index';
-import { claimDelivery, scheduleDeliveries } from '../../packages/db/src/index';
+import {
+  claimDelivery,
+  dispatchOutbox,
+  insertOutbox,
+  scheduleDeliveries,
+} from '../../packages/db/src/index';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { seedBase, type Seed } from '../../packages/db/src/testing/fixtures';
@@ -9,6 +14,7 @@ import { createTestDatabase } from '../../packages/db/src/testing/postgres';
 import { buildApp } from '../../apps/api/src/app';
 import { createUndiciSender } from '../../apps/worker/src/http/sender';
 import { processDelivery, type WorkerDeps } from '../../apps/worker/src/process-delivery';
+import { dispatchOnce } from '../../apps/worker/src/dispatcher';
 import { sweepOnce } from '../../apps/worker/src/sweeper';
 
 /** Crash-point matrix (plan §4.4): the assertion is "at least once", never "exactly once". */
@@ -70,10 +76,19 @@ afterAll(async () => {
 beforeEach(async () => {
   hits.length = 0;
   jobs.length = 0;
+  await pool.query('TRUNCATE outbox_messages');
   redisDown = false;
   const url = `http://127.0.0.1:${String((receiver.address() as AddressInfo).port)}/hook`;
   seed = await seedBase(pool, url, encryptSecret('whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', KEY));
 });
+const unpublished = async () =>
+  Number(
+    (
+      await pool.query<{ n: string }>(
+        `SELECT count(*) AS n FROM outbox_messages WHERE published_at IS NULL`,
+      )
+    ).rows[0]?.n,
+  );
 const newDelivery = async (limit = 8) => {
   const [id = ''] = await scheduleDeliveries(pool, seed.eventId, [seed.endpointId], limit);
   return id;
@@ -108,16 +123,68 @@ describe('crash points', () => {
     expect(new Set(hits.map((h) => h['webhook-id'])).size).toBe(1);
   });
 
-  it('after record, before enqueue of the retry: the sweeper picks it up once due', async () => {
+  it('after record, before enqueue of the retry: the outbox dispatcher recovers it', async () => {
     const id = await newDelivery();
     await pool.query(`UPDATE endpoints SET target_url = 'http://127.0.0.1:1/x'`);
     redisDown = true; // the delayed enqueue fails after the attempt was recorded
-    await expect(processDelivery(deps(), id)).rejects.toThrow('redis down');
+    await processDelivery(deps(), id); // does not throw: the announcement is in the outbox
     expect((await row(id))?.status).toBe('pending');
+    expect(await unpublished()).toBe(1);
+
+    redisDown = false;
+    expect(await dispatchOnce({ pool, queue })).toBe(1);
+    expect(jobs).toEqual([id]);
+    expect(await unpublished()).toBe(0);
+    expect(await dispatchOnce({ pool, queue })).toBe(0); // published rows are not re-sent
+  });
+
+  it('after record, before enqueue: the sweeper also recovers it once due', async () => {
+    const id = await newDelivery();
+    await pool.query(`UPDATE endpoints SET target_url = 'http://127.0.0.1:1/x'`);
+    redisDown = true;
+    await processDelivery(deps(), id);
     await pool.query(`UPDATE deliveries SET next_attempt_at = now() - interval '1 second'`);
     redisDown = false;
     expect(await sweepOnce({ pool, queue })).toBe(1);
     expect(jobs).toEqual([id]);
+  });
+
+  it('a crash between enqueue and commit re-publishes: duplicates are harmless', async () => {
+    const id = await newDelivery();
+    await pool.query(
+      `INSERT INTO outbox_messages (message_type, payload) VALUES ('enqueue_delivery', jsonb_build_object('deliveryId', $1::text))`,
+      [id],
+    );
+    await expect(
+      dispatchOutbox(pool, (d) => {
+        jobs.push(d); // enqueued ...
+        return Promise.reject(new Error('crash before commit')); // ... but the transaction never commits
+      }),
+    ).rejects.toThrow('crash before commit');
+    expect(await unpublished()).toBe(1);
+    expect(await dispatchOnce({ pool, queue })).toBe(1);
+    expect(jobs).toEqual([id, id]);
+    await processDelivery(deps(), id);
+    await processDelivery(deps(), id); // the second job finds nothing to claim
+    expect(await row(id)).toEqual({ status: 'succeeded', attempt_count: 1 });
+    expect(hits).toHaveLength(1);
+  });
+
+  it('concurrent dispatchers take disjoint batches (SKIP LOCKED)', async () => {
+    const ids: string[] = [];
+    for (let n = 0; n < 20; n++) {
+      const ev = await pool.query<{ id: string }>(
+        `INSERT INTO events (source_id, raw_body) VALUES ($1, '\\x7b7d') RETURNING id`,
+        [seed.sourceId],
+      );
+      const [id = ''] = await scheduleDeliveries(pool, ev.rows[0]?.id ?? '', [seed.endpointId], 8);
+      ids.push(id);
+    }
+    await insertOutbox(pool, ids);
+    const counts = await Promise.all([1, 2, 3, 4].map(() => dispatchOnce({ pool, queue }, 5)));
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(20);
+    expect(new Set(jobs).size).toBe(20);
+    expect(jobs).toHaveLength(20);
   });
 
   it('test 9: Redis down during ingest answers 202, and the sweeper delivers after Redis returns', async () => {
