@@ -256,3 +256,34 @@ describe('operations', () => {
     expect(out).not.toContain(INGEST_KEY); // route labels use the pattern, not the capability URL
   });
 });
+
+describe('rate limits', () => {
+  it('answers 429 with the shared error shape once an ingest key exceeds its budget', async () => {
+    const limited = buildApp({
+      pool,
+      queue,
+      encryptionKey: KEY,
+      apiKeyPepper: 'p'.repeat(32),
+      limits: { ingest: 3, management: 300 },
+      config: {
+        LOG_LEVEL: 'silent',
+        INGRESS_BODY_LIMIT_BYTES: 1000,
+        DELIVERY_MAX_ATTEMPTS: 8,
+        ALLOW_PRIVATE_DESTINATIONS: false,
+      },
+    });
+    const send = (key: string) =>
+      limited.inject({
+        method: 'POST',
+        url: `/api/v1/ingest/${key}`,
+        headers: { 'content-type': 'application/json' },
+        payload: '{}',
+      });
+    const codes = [];
+    for (let n = 0; n < 5; n++) codes.push((await send(INGEST_KEY)).statusCode);
+    expect(codes).toEqual([202, 202, 202, 429, 429]);
+    expect((await send(INGEST_KEY)).json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect((await send('other-key')).statusCode).toBe(404); // a different key has its own budget
+    await limited.close();
+  });
+});

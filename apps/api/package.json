@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "create-key": "tsx src/scripts/create-api-key.ts",
-    "start": "tsx src/server.ts"
+    "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "create-key": "tsx --env-file=../../.env src/scripts/create-api-key.ts",
+    "start": "tsx src/server.ts",
+    "seed": "tsx --env-file=../../.env src/scripts/seed.ts"
   },
   "dependencies": {
+    "@fastify/rate-limit": "^11.3.0",
     "@webhook-lab/core": "workspace:*",
     "@webhook-lab/db": "workspace:*",
     "bullmq": "^6.7.10",
@@ -19,6 +21,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1"
   }
 }

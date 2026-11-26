@@ -7,6 +7,7 @@ const schema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
     METRICS_PORT: z.coerce.number().int().positive().default(9100),
+    WORKER_METRICS_PORT: z.coerce.number().int().positive().default(9101),
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),
     API_KEY_HASH_SECRET: z.string().min(32),

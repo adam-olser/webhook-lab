@@ -16,7 +16,7 @@ const queue = createBullQueue(connection);
 
 const { registry, metrics } = createWorkerMetrics();
 const metricsServer = buildMetricsServer(registry);
-await metricsServer.listen({ port: config.METRICS_PORT, host: '0.0.0.0' });
+await metricsServer.listen({ port: config.WORKER_METRICS_PORT, host: '0.0.0.0' });
 
 const deps: WorkerDeps = {
   metrics,

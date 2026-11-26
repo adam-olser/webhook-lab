@@ -98,11 +98,22 @@ export function registerRoutes(
   app: FastifyInstance,
   routes: readonly Route[],
   authenticate: (req: FastifyRequest) => Promise<string>,
+  rateLimit?: { max: number; timeWindow: string },
 ): void {
   for (const r of routes) {
     app.route({
       method: r.method,
       url: `/api/v1${r.path}`,
+      ...(rateLimit
+        ? {
+            config: {
+              rateLimit: {
+                ...rateLimit,
+                keyGenerator: (req: FastifyRequest) => req.headers.authorization ?? req.ip,
+              },
+            },
+          }
+        : {}),
       handler: async (req, reply) => {
         const userId = await authenticate(req);
         const out = await r.run(req, userId);

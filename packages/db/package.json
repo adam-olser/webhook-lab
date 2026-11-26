@@ -21,6 +21,6 @@
   },
   "scripts": {
     "perf": "tsx src/perf/perf.ts",
-    "migrate": "tsx src/scripts/migrate.ts"
+    "migrate": "tsx --env-file=../../.env src/scripts/migrate.ts"
   }
 }

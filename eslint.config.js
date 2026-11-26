@@ -113,6 +113,11 @@ export default defineConfig(
     },
   },
   {
+    // The browser app calls our own API with fetch; rule 16 is about server-side outbound HTTP.
+    files: ['apps/web/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-globals': 'off' },
+  },
+  {
     // Black-box tests act as external clients: they may call out and read their own env.
     files: ['tests/**/*.ts'],
     rules: {

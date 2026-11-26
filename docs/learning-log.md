@@ -48,10 +48,14 @@ On 1M rows the sweeper query went from about 35 ms to 0.02 ms with two partial i
 
 The compose smoke test caught a deployment mistake that no unit test could: `extra_hosts: host-gateway` pointed `host.docker.internal` at the Docker VM instead of the machine running the receiver. The worker did the right thing meanwhile (three connect errors, three attempt rows, backoff). A production image started with `ALLOW_PRIVATE_DESTINATIONS=true` exits with status 1 (test 15).
 
+## 8: dashboard and local run
+
+A small React and TanStack Query app (events, deliveries, attempts, replay, sources, endpoints). Vite proxies `/api` to the API, so there is no CORS and no API URL setting; every response is parsed with Zod. Running it for real found three things the tests could not: `tsx` needs the `watch` subcommand before `--env-file`, api and worker both bound `METRICS_PORT` (the worker now has `WORKER_METRICS_PORT`), and a root script named `setup` collides with the built-in `pnpm setup`, which edits your shell profile (renamed `bootstrap`).
+
+Rate limiting: `@fastify/rate-limit` per ingest key and per API key. The routes must be registered inside `app.after()`, otherwise the plugin has not loaded yet and the per-route limits are silently ignored; the 429 test caught it.
+
 ## Not done
 
-- Phase 8, the React dashboard.
 - Phase 9: a deploy target, the GitHub Environment and the post-deploy smoke test, images pushed to GHCR, Dependabot.
-- Rate limiting (`429`) on ingress and management routes.
 - `drizzle-kit`-independent SQL lint (squawk), Stryker, and a knip run.
 - The CI workflow has never run on GitHub; the same commands pass locally.

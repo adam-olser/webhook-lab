@@ -2,25 +2,32 @@
 
 A backend learning project: receive webhooks through a **source**, store them, fan out to **endpoints** through **subscriptions**, deliver with background workers, record every **attempt**, replay on demand. Plan: [docs/plan-v3.md](docs/plan-v3.md). Rules: [docs/rules.md](docs/rules.md). Decisions: [docs/decisions/](docs/decisions/README.md).
 
-## Commands
+## Run it locally
 
-Node 24 (`.nvmrc`) and pnpm 10.
+Node 24 (`.nvmrc`), pnpm 10 and Docker.
 
 ```bash
 pnpm install
+pnpm bootstrap     # creates .env from .env.example, starts postgres + redis, runs migrations
+pnpm seed          # demo user, source, endpoint and subscription; prints an API key and an ingest URL
+pnpm dev           # api :3000, worker, dashboard :5173, and a demo receiver :4000
+```
+
+Open http://localhost:5173, paste the API key, then send the `curl` command that `pnpm seed` printed. The event shows up under Events, with its delivery and attempts; the receiver prints the signed request it got. Stop the receiver or run `pnpm receiver 4000 503` to watch retries and backoff, and use Replay on a finished delivery.
+
+Ports: api 3000, dashboard 5173, receiver 4000, api metrics 9100, worker metrics 9101.
+
+## Commands
+
+```bash
 pnpm check          # typecheck, lint, format, architecture, unit tests (no Docker)
 pnpm test:int       # integration tests: Testcontainers starts Postgres 18 and Redis 8
 pnpm test:all
 
-pnpm dev:infra                                   # postgres + redis via compose
-cp .env.example .env                             # then set ENCRYPTION_KEY (openssl rand -base64 32)
-pnpm --filter @webhook-lab/db migrate            # one-off job, never on app boot
-pnpm --filter @webhook-lab/api create-key you@example.com   # prints an API key once
-pnpm dev:api & pnpm dev:worker
-
 docker compose --profile app up --build -d       # the whole stack in containers
 pnpm exec tsx tests/e2e/smoke.ts                 # black-box smoke test against it
 pnpm --filter @webhook-lab/db perf               # 1M-row query plans (docs/perf/phase-7.md)
+pnpm --filter @webhook-lab/api create-key you@example.com   # another API key
 ```
 
 If Testcontainers cannot find Docker (for example Rancher Desktop with another docker context active):
@@ -40,4 +47,4 @@ Secrets (`verifySecret`, `signingSecret`) are returned once. The OpenAPI documen
 
 ## Status
 
-Phases A, 0, C, 1 to 7 and the operational half of 9 are done. Not built: the dashboard (phase 8) and the deploy target and post-deploy smoke (phase 9). See [docs/learning-log.md](docs/learning-log.md).
+Phases A to 8 are done, plus the operational half of 9. Not built: a deploy target, the post-deploy smoke test and pushing images to GHCR. See [docs/learning-log.md](docs/learning-log.md).

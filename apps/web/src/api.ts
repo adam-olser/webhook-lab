@@ -1,0 +1,80 @@
+import { z } from 'zod';
+
+const KEY = 'webhook-lab-api-key';
+export const getKey = (): string => localStorage.getItem(KEY) ?? '';
+export const setKey = (k: string): void => {
+  localStorage.setItem(KEY, k);
+};
+
+export const page = <T extends z.ZodType>(item: T) =>
+  z.object({ items: z.array(item), nextCursor: z.string().nullable() });
+
+export const source = z.object({
+  id: z.string(),
+  name: z.string(),
+  ingestKey: z.string(),
+  signed: z.boolean(),
+});
+export const endpoint = z.object({
+  id: z.string(),
+  name: z.string(),
+  targetUrl: z.string(),
+  isActive: z.boolean(),
+  disabledReason: z.string().nullable(),
+});
+export const event = z.object({
+  id: z.string(),
+  eventType: z.string().nullable(),
+  receivedAt: z.string(),
+});
+export const delivery = z.object({
+  id: z.string(),
+  eventId: z.string(),
+  endpointId: z.string(),
+  status: z.string(),
+  attemptCount: z.number(),
+  attemptLimit: z.number(),
+  nextAttemptAt: z.string().nullable(),
+  lastError: z.string().nullable(),
+});
+export const attempt = z.object({
+  attemptNumber: z.number(),
+  trigger: z.string(),
+  responseStatus: z.number().nullable(),
+  responseBodyExcerpt: z.string().nullable(),
+  errorCategory: z.string().nullable(),
+  errorMessage: z.string().nullable(),
+  durationMs: z.number().nullable(),
+});
+export const stats = z.object({ deliveries: z.record(z.string(), z.number()) });
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(`${String(status)} ${code}`);
+  }
+}
+
+const errorBody = z.object({ error: z.object({ code: z.string() }) });
+
+/** Every response is parsed at the boundary (rules T1). */
+export async function api<S extends z.ZodType>(
+  schema: S,
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<z.infer<S>> {
+  const res = await fetch(`/api/v1${path}`, {
+    method,
+    headers: { authorization: `Bearer ${getKey()}`, 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const json: unknown = res.status === 204 ? {} : await res.json();
+  if (!res.ok) {
+    const e = errorBody.safeParse(json);
+    throw new ApiError(res.status, e.success ? e.data.error.code : 'UNKNOWN');
+  }
+  return schema.parse(json);
+}
