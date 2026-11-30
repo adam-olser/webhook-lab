@@ -42,17 +42,20 @@ export const delivery = z.object({
   attemptLimit: z.number(),
   nextAttemptAt: z.string().nullable(),
   lastError: z.string().nullable(),
+  createdAt: z.string(),
 });
 export type Delivery = z.infer<typeof delivery>;
 export const attempt = z.object({
   attemptNumber: z.number(),
   trigger: z.string(),
+  requestStartedAt: z.string(),
   responseStatus: z.number().nullable(),
   responseBodyExcerpt: z.string().nullable(),
   errorCategory: z.string().nullable(),
   errorMessage: z.string().nullable(),
   durationMs: z.number().nullable(),
 });
+export type Attempt = z.infer<typeof attempt>;
 export const stats = z.object({ deliveries: z.record(z.string(), z.number()) });
 
 class ApiError extends Error {

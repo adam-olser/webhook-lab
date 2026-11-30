@@ -8,7 +8,7 @@ import { Badge, Empty, Rel, short, Skeleton, STATUSES } from './ui';
 const deliveryPage = page(delivery);
 const endpointPage = page(endpoint);
 
-function useReplay() {
+export function useReplay() {
   const client = useQueryClient();
   const toast = useToast();
   return useMutation({
@@ -23,7 +23,7 @@ function useReplay() {
   });
 }
 
-export function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, string> }) {
+function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, string> }) {
   const [open, setOpen] = useState<string | undefined>();
   const replay = useReplay();
   return (
@@ -84,7 +84,7 @@ export function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<st
                   <div className="muted mono" style={{ marginBottom: 8 }}>
                     delivery {d.id} (also the webhook-id)
                   </div>
-                  <Attempts deliveryId={d.id} />
+                  <Attempts delivery={d} />
                 </td>
               </tr>
             )}

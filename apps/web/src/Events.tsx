@@ -1,55 +1,10 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
-import { api, delivery, event, eventDetail, page } from './api';
-import { DeliveryTable, useEndpointNames } from './Deliveries';
-import { GettingStarted, Json, Rel, short, Skeleton } from './ui';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api, event, page } from './api';
+import { EventDrawer } from './EventDrawer';
+import { GettingStarted, Rel, short, Skeleton } from './ui';
 
 const eventPage = page(event);
-const deliveryPage = page(delivery);
-
-function EventDetail({ id }: { id: string }) {
-  const names = useEndpointNames();
-  const detail = useQuery({
-    queryKey: ['event', id],
-    queryFn: () => api(eventDetail, 'GET', `/events/${id}`),
-  });
-  const deliveries = useQuery({
-    queryKey: ['event-deliveries', id],
-    queryFn: () => api(deliveryPage, 'GET', `/events/${id}/deliveries`),
-  });
-  return (
-    <div className="detail">
-      <div className="cols">
-        <div>
-          <div className="muted" style={{ marginBottom: 4 }}>
-            Payload
-          </div>
-          <Json value={detail.data?.payload ?? '(not JSON, raw body stored)'} />
-        </div>
-        <div>
-          <div className="muted" style={{ marginBottom: 4 }}>
-            Stored headers
-          </div>
-          <Json value={detail.data?.headers ?? {}} />
-        </div>
-      </div>
-      <div className="muted" style={{ margin: '12px 0 4px' }}>
-        Deliveries
-        {detail.data?.externalEventId != null && (
-          <>
-            {' '}
-            · external id <code>{detail.data.externalEventId}</code>
-          </>
-        )}
-      </div>
-      {deliveries.data?.items.length === 0 ? (
-        <p className="muted">No deliveries: no subscription matched this event type.</p>
-      ) : (
-        <DeliveryTable rows={deliveries.data?.items ?? []} names={names} />
-      )}
-    </div>
-  );
-}
 
 export function Events() {
   const [open, setOpen] = useState<string | undefined>();
@@ -77,27 +32,23 @@ export function Events() {
         </thead>
         <tbody>
           {events.map((e) => (
-            <Fragment key={e.id}>
-              <tr
-                className="row"
-                onClick={() => {
-                  setOpen(open === e.id ? undefined : e.id);
-                }}
-              >
-                <td>{e.eventType ?? <span className="muted">no type</span>}</td>
-                <td className="mono">{short(e.id)}</td>
-                <td>
-                  <Rel iso={e.receivedAt} />
-                </td>
-              </tr>
-              {open === e.id && (
-                <tr>
-                  <td colSpan={3} style={{ padding: 0 }}>
-                    <EventDetail id={e.id} />
-                  </td>
-                </tr>
-              )}
-            </Fragment>
+            <tr
+              key={e.id}
+              className={`row ${open === e.id ? 'selected' : ''}`}
+              tabIndex={0}
+              onClick={() => {
+                setOpen(e.id);
+              }}
+              onKeyDown={(k) => {
+                if (k.key === 'Enter') setOpen(e.id);
+              }}
+            >
+              <td>{e.eventType ?? <span className="muted">no type</span>}</td>
+              <td className="mono">{short(e.id)}</td>
+              <td>
+                <Rel iso={e.receivedAt} />
+              </td>
+            </tr>
           ))}
         </tbody>
       </table>
@@ -107,6 +58,14 @@ export function Events() {
             Load more
           </button>
         </p>
+      )}
+      {open !== undefined && (
+        <EventDrawer
+          id={open}
+          onClose={() => {
+            setOpen(undefined);
+          }}
+        />
       )}
     </section>
   );

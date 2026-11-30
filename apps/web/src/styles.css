@@ -510,3 +510,98 @@ table.card {
     overflow-x: auto;
   }
 }
+
+/* ---- drawer and timeline ---- */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.35);
+  z-index: 30;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(600px, 100vw);
+  overflow-y: auto;
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  padding: 16px 20px 40px;
+  z-index: 31;
+  box-shadow: -8px 0 30px rgb(0 0 0 / 0.2);
+  animation: drawer-in 0.18s ease-out;
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.drawer h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.drawer .section-head {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 12px 0 0;
+}
+.meta dt {
+  color: var(--muted);
+}
+.meta dd {
+  margin: 0;
+}
+.fan {
+  margin-bottom: 10px;
+}
+tr.row.selected td {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+ol.timeline {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0 0 0 18px;
+  border-left: 2px solid var(--border);
+}
+.timeline li {
+  position: relative;
+  padding: 0 0 12px 12px;
+}
+.timeline li:last-child {
+  padding-bottom: 0;
+}
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--idle);
+  border: 2px solid var(--bg);
+}
+.timeline li.ok::before {
+  background: var(--ok);
+}
+.timeline li.err::before {
+  background: var(--err);
+}
+.timeline li.wait::before {
+  background: var(--warn);
+}
+.detail-line {
+  margin-top: 2px;
+  word-break: break-word;
+}
