@@ -5,12 +5,16 @@ FROM node:24-slim
 ARG APP
 ARG ENTRY=server
 ENV NODE_ENV=production ENTRY=${ENTRY}
+# Pick up Debian security fixes released after the base image was built.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages ./packages
 COPY apps ./apps
-RUN pnpm install --frozen-lockfile --filter "@webhook-lab/${APP}..."
+RUN pnpm install --frozen-lockfile --prod --filter "@webhook-lab/${APP}..."
+# The package managers are build tools: drop them (and their CVEs) from the runtime image.
+RUN rm -rf /root/.cache/node/corepack /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER node
 WORKDIR /app/apps/${APP}
 # exec form of a shell line so tsx is PID 1 and receives SIGTERM directly

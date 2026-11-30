@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented dev-only placeholders, never used outside a laptop"
+paths = ['''^\.env\.example$''']

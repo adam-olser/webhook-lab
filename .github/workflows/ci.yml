@@ -108,7 +108,10 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Migrate from an empty database
-        run: pnpm --filter @webhook-lab/db migrate
+        # The script reads ../../.env; variables set on the job still win over it.
+        run: |
+          cp .env.example .env
+          pnpm --filter @webhook-lab/db migrate
       - name: Schema and migrations agree (generate must produce no diff)
         working-directory: packages/db
         run: pnpm exec drizzle-kit generate --name ci_drift && git diff --exit-code && test -z "$(git status --porcelain)"
