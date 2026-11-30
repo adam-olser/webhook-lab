@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { api, endpoint, page, source } from './api';
-import { Copy, Empty } from './ui';
+import { useToast } from './toast';
+import { Copy, Empty, Skeleton } from './ui';
 
 const endpointPage = page(endpoint);
 const sourcePage = page(source);
@@ -10,9 +11,9 @@ const created = endpoint.extend({ signingSecret: z.string() });
 
 export function Endpoints() {
   const client = useQueryClient();
+  const toast = useToast();
   const [secret, setSecret] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
-  const [note, setNote] = useState<string | undefined>();
   const refresh = () => client.invalidateQueries({ queryKey: ['endpoints'] });
   const q = useQuery({
     queryKey: ['endpoints'],
@@ -25,6 +26,7 @@ export function Endpoints() {
   const create = useMutation({
     mutationFn: (v: { name: string; targetUrl: string }) => api(created, 'POST', '/endpoints', v),
     onSuccess: (e) => {
+      toast(`Endpoint “${e.name}” created`);
       setSecret(e.signingSecret);
       setError(undefined);
       void refresh();
@@ -43,7 +45,7 @@ export function Endpoints() {
         eventTypeFilter: v.filter,
       }),
     onSuccess: () => {
-      setNote('Subscription saved.');
+      toast('Subscription saved');
     },
   });
   const toggle = useMutation({
@@ -73,13 +75,16 @@ export function Endpoints() {
         <button className="btn primary">Create endpoint</button>
       </form>
       {error !== undefined && <div className="banner err">{error}</div>}
-      {note !== undefined && <div className="banner ok">{note}</div>}
       {secret !== undefined && (
         <div className="banner ok">
           Signing secret, shown once: <code>{secret}</code> <Copy text={secret} />
         </div>
       )}
-      {q.data?.items.length === 0 && <Empty>No endpoints yet.</Empty>}
+      {q.isError && <div className="banner err">Could not load endpoints.</div>}
+      {q.isPending && <Skeleton rows={3} />}
+      {q.data?.items.length === 0 && (
+        <Empty>No endpoints yet. An endpoint is a URL of yours that should receive events.</Empty>
+      )}
       <div className="list">
         {q.data?.items.map((e) => (
           <div key={e.id} className="card item">

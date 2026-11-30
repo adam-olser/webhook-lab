@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 const KEY = 'webhook-lab-api-key';
-export const getKey = (): string => localStorage.getItem(KEY) ?? '';
+export const getKey = (): string => sessionStorage.getItem(KEY) ?? '';
 export const setKey = (k: string): void => {
-  localStorage.setItem(KEY, k);
+  sessionStorage.setItem(KEY, k);
 };
 
 export const page = <T extends z.ZodType>(item: T) =>

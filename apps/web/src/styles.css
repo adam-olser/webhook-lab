@@ -479,3 +479,34 @@ table.card {
     transition: none;
   }
 }
+.toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 8px;
+  z-index: 20;
+}
+.toast {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--ok);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+  animation: slide-in 0.2s ease-out;
+}
+.toast.err {
+  border-left-color: var(--err);
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 720px) {
+  .wrap {
+    overflow-x: auto;
+  }
+}

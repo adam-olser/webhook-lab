@@ -2,16 +2,24 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Fragment, useState } from 'react';
 import { api, delivery, endpoint, page, type Delivery } from './api';
 import { Attempts } from './Attempts';
-import { Badge, Empty, Rel, short, STATUSES } from './ui';
+import { useToast } from './toast';
+import { Badge, Empty, Rel, short, Skeleton, STATUSES } from './ui';
 
 const deliveryPage = page(delivery);
 const endpointPage = page(endpoint);
 
 function useReplay() {
   const client = useQueryClient();
+  const toast = useToast();
   return useMutation({
     mutationFn: (id: string) => api(delivery, 'POST', `/deliveries/${id}/replay`),
-    onSuccess: () => client.invalidateQueries(),
+    onSuccess: () => {
+      toast('Replay queued');
+      return client.invalidateQueries();
+    },
+    onError: (e) => {
+      toast(`Replay failed: ${e.message}`, 'err');
+    },
   });
 }
 
@@ -138,7 +146,11 @@ export function Deliveries({
           </button>
         ))}
       </div>
-      {rows.length === 0 ? (
+      {q.isError ? (
+        <div className="banner err">Could not load deliveries.</div>
+      ) : q.isPending ? (
+        <Skeleton />
+      ) : rows.length === 0 ? (
         <Empty>No deliveries{status ? ` with status "${status}"` : ''}.</Empty>
       ) : (
         <DeliveryTable rows={rows} names={names} />

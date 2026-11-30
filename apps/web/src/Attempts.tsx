@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api, attempt } from './api';
+import { Skeleton } from './ui';
 
 const attempts = z.object({ items: z.array(attempt) });
 
@@ -9,6 +10,7 @@ export function Attempts({ deliveryId }: { deliveryId: string }) {
     queryKey: ['attempts', deliveryId],
     queryFn: () => api(attempts, 'GET', `/deliveries/${deliveryId}/attempts`),
   });
+  if (q.isPending) return <Skeleton rows={2} />;
   if (q.data?.items.length === 0) return <p className="muted">No attempts yet.</p>;
   return (
     <table className="card">

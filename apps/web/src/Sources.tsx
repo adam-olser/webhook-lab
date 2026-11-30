@@ -2,13 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { api, page, source } from './api';
-import { Copy, Empty } from './ui';
+import { useToast } from './toast';
+import { Copy, Empty, Skeleton } from './ui';
 
 const sourcePage = page(source);
 const created = source.extend({ verifySecret: z.string().optional() });
 
 export function Sources() {
   const client = useQueryClient();
+  const toast = useToast();
   const [secret, setSecret] = useState<string | undefined>();
   const q = useQuery({
     queryKey: ['sources'],
@@ -17,6 +19,7 @@ export function Sources() {
   const create = useMutation({
     mutationFn: (v: { name: string; signed: boolean }) => api(created, 'POST', '/sources', v),
     onSuccess: (s) => {
+      toast(`Source “${s.name}” created`);
       setSecret(s.verifySecret);
       void client.invalidateQueries({ queryKey: ['sources'] });
     },
@@ -46,7 +49,13 @@ export function Sources() {
           Verification secret, shown once: <code>{secret}</code> <Copy text={secret} />
         </div>
       )}
-      {q.data?.items.length === 0 && <Empty>No sources yet.</Empty>}
+      {q.isError && <div className="banner err">Could not load sources.</div>}
+      {q.isPending && <Skeleton rows={3} />}
+      {q.data?.items.length === 0 && (
+        <Empty>
+          No sources yet. A source is one ingest URL: name it after whatever sends the webhooks.
+        </Empty>
+      )}
       <div className="list">
         {q.data?.items.map((s) => {
           const url = `${origin}/api/v1/ingest/${s.ingestKey}`;
