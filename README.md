@@ -113,6 +113,8 @@ To show a source's activity publicly without handing out credentials, list its i
 | `/api/v1/public/timeseries?window=1h\|6h\|24h\|7d` | events and successful/failed attempts per time bucket, gaps filled with zeros                  |
 | `/api/v1/public/events?limit=20`                   | recent events: type, time, and per delivery the endpoint **name**, status and attempt count    |
 
+The dashboard app uses these for its public page: visitors without an API key land on a showcase (KPIs, a traffic chart with 1h/6h/24h/7d windows, and a recent-events feed). The admin dashboard is at `#/admin` (anyone who already has a key in the tab goes there directly), and the two link to each other.
+
 What is never returned: payloads, headers, ingest keys, signing secrets, target URLs, error text, or anything from a source that is not listed. The queries are scoped to the explicit id list (not to a user) and live in `packages/db/src/sql/public.ts`; an integration test seeds secrets and a private source and fails if any of them appears in a response. Endpoint names, source names and event types are public, so do not put anything sensitive in them. Event types come from the sender, so they are cut to 64 characters.
 
 ## Status

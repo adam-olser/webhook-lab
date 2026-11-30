@@ -605,3 +605,134 @@ ol.timeline {
   margin-top: 2px;
   word-break: break-word;
 }
+
+/* ---- public showcase ---- */
+a.btn {
+  text-decoration: none;
+  display: inline-block;
+}
+.showcase .hero {
+  padding: 28px 0 18px;
+}
+.showcase .hero h2 {
+  margin: 0 0 6px;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+.showcase .hero p {
+  margin: 0;
+  max-width: 640px;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.kpi {
+  padding: 14px 16px;
+}
+.kpi .l {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kpi .big {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.kpi .hint {
+  font-size: 12px;
+}
+.chart-card {
+  padding: 14px 16px 8px;
+  margin-bottom: 8px;
+}
+.chart-card h3,
+.section-title {
+  margin: 0;
+  font-size: 14px;
+}
+.section-title {
+  margin: 20px 0 8px;
+}
+.chart {
+  margin: 8px 0 0;
+}
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.chart .axis {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.chart .bar-ok {
+  fill: var(--ok);
+}
+.chart .bar-fail {
+  fill: var(--err);
+}
+.chart .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+.sw.ok {
+  background: var(--ok);
+}
+.sw.fail {
+  background: var(--err);
+}
+.sw.ev {
+  background: var(--accent);
+}
+ul.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.feed li {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.feed li:last-child {
+  border-bottom: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 720px) {
+  .kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

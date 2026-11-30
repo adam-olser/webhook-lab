@@ -58,7 +58,7 @@ export const attempt = z.object({
 export type Attempt = z.infer<typeof attempt>;
 export const stats = z.object({ deliveries: z.record(z.string(), z.number()) });
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
@@ -82,6 +82,47 @@ export async function api<S extends z.ZodType>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const json: unknown = res.status === 204 ? {} : await res.json();
+  if (!res.ok) {
+    const e = errorBody.safeParse(json);
+    throw new ApiError(res.status, e.success ? e.data.error.code : 'UNKNOWN');
+  }
+  return schema.parse(json);
+}
+
+export const publicOverview = z.object({
+  sources: z.array(z.object({ name: z.string() })),
+  deliveries: z.record(z.string(), z.number()),
+  events: z.object({ total: z.number(), last24h: z.number() }),
+  latencyMs: z.object({ p50: z.number(), p95: z.number() }).nullable(),
+});
+export const publicSeries = z.object({
+  bucketSeconds: z.number(),
+  points: z.array(
+    z.object({ t: z.string(), events: z.number(), ok: z.number(), failed: z.number() }),
+  ),
+});
+export const publicEvents = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      eventType: z.string().nullable(),
+      receivedAt: z.string(),
+      deliveries: z.array(
+        z.object({
+          endpoint: z.string(),
+          status: z.string(),
+          attemptCount: z.number(),
+          attemptLimit: z.number(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/** Public routes need no key, and none is ever sent: this is what visitors call. */
+export async function publicApi<S extends z.ZodType>(schema: S, path: string): Promise<z.infer<S>> {
+  const res = await fetch(`/api/v1/public${path}`);
+  const json: unknown = await res.json();
   if (!res.ok) {
     const e = errorBody.safeParse(json);
     throw new ApiError(res.status, e.success ? e.data.error.code : 'UNKNOWN');

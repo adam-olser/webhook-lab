@@ -10,6 +10,7 @@ import { Badge, Empty, GettingStarted, Rel, successRate } from './ui';
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  window.location.hash = '';
   vi.useRealTimers();
 });
 
@@ -118,7 +119,14 @@ describe('App', () => {
       </QueryClientProvider>,
     );
 
-  it('asks for an API key first, then stores it and shows the dashboard', async () => {
+  it('shows the public showcase to a visitor without a key', async () => {
+    renderApp();
+    expect(await screen.findByText('Live webhook traffic')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('whk_...')).toBeNull();
+  });
+
+  it('asks for an API key at #/admin, then stores it and shows the dashboard', async () => {
+    window.location.hash = '#/admin';
     renderApp();
     await userEvent.type(screen.getByPlaceholderText('whk_...'), 'whk_test');
     await userEvent.click(screen.getByText('Continue'));
@@ -137,6 +145,7 @@ describe('App', () => {
   });
 
   it('signing out returns to the key prompt', async () => {
+    window.location.hash = '#/admin';
     sessionStorage.setItem('webhook-lab-api-key', 'whk_abc');
     renderApp();
     await userEvent.click(await screen.findByText('Sign out'));
