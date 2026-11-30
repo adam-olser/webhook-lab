@@ -4,6 +4,7 @@ import { Deliveries } from './Deliveries';
 import { Endpoints } from './Endpoints';
 import { Events } from './Events';
 import { Sources } from './Sources';
+import { Logo } from './ui';
 import { StatsBar } from './StatsBar';
 
 const TABS = ['Events', 'Deliveries', 'Sources', 'Endpoints'] as const;
@@ -16,9 +17,12 @@ export function App() {
 
   if (key === '') {
     return (
-      <div className="wrap" style={{ maxWidth: 480, paddingTop: 80 }}>
+      <div className="wrap login">
         <div className="card item">
-          <h1>Webhook Lab</h1>
+          <div className="brand">
+            <Logo size={40} />
+            <h1>Webhook Lab</h1>
+          </div>
           <p className="muted">
             Paste an API key. <code>pnpm seed</code> prints one.
           </p>
@@ -44,9 +48,12 @@ export function App() {
   return (
     <div className="wrap">
       <header className="top">
-        <h1>
-          Webhook Lab <small>refreshes every 3 s</small>
-        </h1>
+        <div className="brand">
+          <Logo />
+          <h1>
+            Webhook Lab <small>refreshes every 3 s</small>
+          </h1>
+        </div>
         <div className="row-flex">
           <span className="live">
             <span className="dot" /> live

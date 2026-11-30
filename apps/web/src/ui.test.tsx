@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import { Badge, Empty, Rel } from './ui';
+import { Badge, Empty, GettingStarted, Rel, successRate } from './ui';
 
 afterEach(() => {
   cleanup();
@@ -36,6 +36,25 @@ describe('ui parts', () => {
   it('Empty renders its message', () => {
     render(<Empty>nothing here</Empty>);
     expect(screen.getByText('nothing here')).toBeTruthy();
+  });
+});
+
+describe('successRate', () => {
+  it('is the share of finished deliveries that succeeded', () => {
+    expect(successRate({ succeeded: 3, failed: 1, pending: 9, cancelled: 5 })).toBe(75);
+  });
+  it('is null while nothing has finished, so the UI shows a dash not 0%', () => {
+    expect(successRate({ pending: 4 })).toBeNull();
+    expect(successRate({})).toBeNull();
+  });
+});
+
+describe('GettingStarted', () => {
+  it('walks through the three setup steps', () => {
+    render(<GettingStarted />);
+    expect(screen.getByText(/Create a source/)).toBeTruthy();
+    expect(screen.getByText(/Create an endpoint/)).toBeTruthy();
+    expect(screen.getByText(/Send a test event/)).toBeTruthy();
   });
 });
 
@@ -76,7 +95,7 @@ describe('App', () => {
   it('sends the key as a bearer token and shows the empty state', async () => {
     localStorage.setItem('webhook-lab-api-key', 'whk_abc');
     renderApp();
-    expect(await screen.findByText(/No events yet/)).toBeTruthy();
+    expect(await screen.findByText(/Nothing received yet/)).toBeTruthy();
     const calls = vi.mocked(fetch).mock.calls;
     const headers = calls[0]?.[1]?.headers as Record<string, string> | undefined;
     expect(headers?.authorization).toBe('Bearer whk_abc');

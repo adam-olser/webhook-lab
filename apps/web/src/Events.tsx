@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { api, delivery, event, eventDetail, page } from './api';
 import { DeliveryTable, useEndpointNames } from './Deliveries';
-import { Empty, Json, Rel, short } from './ui';
+import { GettingStarted, Json, Rel, short, Skeleton } from './ui';
 
 const eventPage = page(event);
 const deliveryPage = page(delivery);
@@ -61,12 +61,10 @@ export function Events() {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const events = q.data?.pages.flatMap((p) => p.items) ?? [];
-  if (events.length === 0)
-    return (
-      <Empty>
-        No events yet. Run <code>pnpm traffic</code> or POST to an ingest URL (Sources tab).
-      </Empty>
-    );
+  if (q.isError)
+    return <div className="banner err">Could not load events. Is the API running?</div>;
+  if (q.isPending) return <Skeleton />;
+  if (events.length === 0) return <GettingStarted />;
   return (
     <section>
       <table className="card">
