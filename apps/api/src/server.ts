@@ -15,6 +15,7 @@ const app = buildApp({
   pool,
   queue,
   config,
+  publicSourceIds: config.PUBLIC_SOURCE_IDS,
   encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
   apiKeyPepper: config.API_KEY_HASH_SECRET,
 });

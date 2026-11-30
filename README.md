@@ -103,6 +103,18 @@ Respond `2xx` quickly to acknowledge. `5xx`, `408`, `429`, redirects, timeouts a
 
 There is no client package yet: the HTTP API is the integration surface, and the OpenAPI document ([apps/api/openapi.json](apps/api/openapi.json)) can be used to generate a typed client in any language.
 
+## Public read-only API (showcase)
+
+To show a source's activity publicly without handing out credentials, list its id in `PUBLIC_SOURCE_IDS` (comma-separated, empty by default = off). The API then serves three unauthenticated `GET` routes, rate limited per client address and cacheable for 5 s:
+
+| Route                                              | Returns                                                                                        |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `/api/v1/public/overview`                          | source names, totals, delivery counts by status, p50/p95 latency of successful attempts (24 h) |
+| `/api/v1/public/timeseries?window=1h\|6h\|24h\|7d` | events and successful/failed attempts per time bucket, gaps filled with zeros                  |
+| `/api/v1/public/events?limit=20`                   | recent events: type, time, and per delivery the endpoint **name**, status and attempt count    |
+
+What is never returned: payloads, headers, ingest keys, signing secrets, target URLs, error text, or anything from a source that is not listed. The queries are scoped to the explicit id list (not to a user) and live in `packages/db/src/sql/public.ts`; an integration test seeds secrets and a private source and fails if any of them appears in a response. Endpoint names, source names and event types are public, so do not put anything sensitive in them. Event types come from the sender, so they are cut to 64 characters.
+
 ## Status
 
 Phases A to 8 are done, plus the operational half of 9 and the hardening items in [docs/learning-log.md](docs/learning-log.md). Not built: a deploy target, the post-deploy smoke test and pushing images to GHCR (they need a GitHub repository and a hosting choice). The GitHub workflows in `.github/` have never run.

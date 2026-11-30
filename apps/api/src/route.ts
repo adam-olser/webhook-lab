@@ -98,7 +98,7 @@ export function registerRoutes(
   app: FastifyInstance,
   routes: readonly Route[],
   authenticate: (req: FastifyRequest) => Promise<string>,
-  rateLimit?: { max: number; timeWindow: string },
+  rateLimit?: { max: number; timeWindow: string; byIp?: boolean },
 ): void {
   for (const r of routes) {
     app.route({
@@ -108,8 +108,11 @@ export function registerRoutes(
         ? {
             config: {
               rateLimit: {
-                ...rateLimit,
-                keyGenerator: (req: FastifyRequest) => req.headers.authorization ?? req.ip,
+                max: rateLimit.max,
+                timeWindow: rateLimit.timeWindow,
+                // Public routes are keyed by address: a client-chosen header must not buy a new bucket.
+                keyGenerator: (req: FastifyRequest) =>
+                  rateLimit.byIp === true ? req.ip : (req.headers.authorization ?? req.ip),
               },
             },
           }

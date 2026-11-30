@@ -16,6 +16,17 @@ describe('loadConfig', () => {
     expect(c.ALLOW_PRIVATE_DESTINATIONS).toBe(false);
   });
 
+  it('reads PUBLIC_SOURCE_IDS as a list of source ids, empty by default', () => {
+    const a = '0190a5e0-0000-7000-8000-000000000001';
+    const b = '0190a5e0-0000-7000-8000-000000000002';
+    expect(loadConfig(base).PUBLIC_SOURCE_IDS).toEqual([]);
+    expect(loadConfig({ ...base, PUBLIC_SOURCE_IDS: `${a}, ${b}` }).PUBLIC_SOURCE_IDS).toEqual([
+      a,
+      b,
+    ]);
+    expect(() => loadConfig({ ...base, PUBLIC_SOURCE_IDS: 'not-a-uuid' })).toThrow();
+  });
+
   it('rejects an encryption key that is not 32 bytes', () => {
     expect(() => loadConfig({ ...base, ENCRYPTION_KEY: 'c2hvcnQ=' })).toThrow();
   });

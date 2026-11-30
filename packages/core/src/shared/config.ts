@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sourceIdSchema } from './ids';
 
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
 
@@ -26,6 +27,17 @@ const schema = z
     RETRY_AFTER_MAX_MS: z.coerce.number().int().positive().default(3_600_000),
     RETENTION_DAYS: z.coerce.number().int().positive().default(30),
     ALLOW_PRIVATE_DESTINATIONS: bool.default(false),
+    /** Comma-separated source ids whose aggregate stats the unauthenticated /public routes show. */
+    PUBLIC_SOURCE_IDS: z
+      .string()
+      .default('')
+      .transform((s) =>
+        s
+          .split(',')
+          .map((v) => v.trim())
+          .filter((v) => v !== ''),
+      )
+      .pipe(z.array(sourceIdSchema)),
   })
   .refine((c) => !(c.NODE_ENV === 'production' && c.ALLOW_PRIVATE_DESTINATIONS), {
     path: ['ALLOW_PRIVATE_DESTINATIONS'],

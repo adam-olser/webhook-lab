@@ -7,6 +7,7 @@ import {
   verifyWebhook,
   type Config,
   type DeliveryId,
+  type SourceId,
   type Queue,
 } from '@webhook-lab/core';
 import {
@@ -25,6 +26,7 @@ import { buildOpenApi, registerRoutes } from './route';
 import { apiKeyRoutes } from './routes/api-keys';
 import { inspectionRoutes } from './routes/inspection';
 import { managementRoutes } from './routes/management';
+import { publicRoutes } from './routes/public';
 
 /** Allowlist only: signature headers and credentials are never stored (rules §3.19). */
 const STORED_HEADERS = [
@@ -48,7 +50,9 @@ export interface AppDeps {
   readonly apiKeyPepper: string;
   readonly metrics?: ApiMetrics;
   /** Requests per minute: ingest is limited per ingest key, management per api key. */
-  readonly limits?: { ingest: number; management: number };
+  readonly limits?: { ingest: number; management: number; public?: number };
+  /** Sources shown by the unauthenticated /public routes. Empty (default) disables them. */
+  readonly publicSourceIds?: readonly SourceId[];
   readonly config: Pick<
     Config,
     | 'LOG_LEVEL'
@@ -82,6 +86,7 @@ export function buildApp({
   logStream,
   metrics = createApiMetrics(),
   limits = { ingest: 600, management: 300 },
+  publicSourceIds = [],
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: {
@@ -145,7 +150,19 @@ export function buildApp({
       max: limits.management,
       timeWindow: '1 minute',
     });
-    const openapi = buildOpenApi(routes);
+    const publicList = publicSourceIds.length > 0 ? publicRoutes(pool, publicSourceIds) : [];
+    registerRoutes(app, publicList, () => Promise.resolve('public'), {
+      max: limits.public ?? 120,
+      timeWindow: '1 minute',
+      byIp: true,
+    });
+    app.addHook('onSend', (req, reply, payload, done) => {
+      if (req.routeOptions.url?.startsWith('/api/v1/public/') === true) {
+        void reply.header('cache-control', 'public, max-age=5');
+      }
+      done(null, payload);
+    });
+    const openapi = buildOpenApi([...routes, ...publicList]);
     app.get('/api/v1/openapi.json', () => openapi);
 
     app.addHook('onResponse', (req, reply, done) => {
