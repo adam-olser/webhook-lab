@@ -4,17 +4,19 @@ Implements [ADR 15](decisions/0015-dashboard-login-with-github-and-session-cooki
 
 ## 0. Progress
 
-| #   | PR                                                | Branch                          | Scope      | Status |
-| --- | ------------------------------------------------- | ------------------------------- | ---------- | ------ |
-| 1   | This plan                                         | `docs/auth-implementation-plan` | `docs`     | open   |
-| 2   | Schema and SQL: sessions, identities              | `feat/identity-schema`          | `db`       | todo   |
-| 3   | Core: session tokens, PKCE, policy, device label  | `feat/identity-core`            | `core`     | todo   |
-| 4   | API: cookie sessions, CSRF, `auth/*`, `sessions`  | `feat/identity-sessions-api`    | `api`      | todo   |
-| 5   | API: GitHub login (client, routes, metrics, lint) | `feat/identity-github`          | `api`      | todo   |
-| 6   | Web: sign-in, session probe, sessions and keys    | `feat/web-sign-in`              | `web`      | todo   |
-| 7   | Security headers (CSP and friends)                | `feat/api-security-headers`     | `api`      | todo   |
-| 8   | Operations: link and key scripts, runbook         | `feat/identity-operations`      | `ci`       | todo   |
-| 9   | Crawler-readable showcase (independent)           | `feat/web-static-showcase`      | `web`      | todo   |
+| #   | PR                                                | Branch                          | Scope      | Status         |
+| --- | ------------------------------------------------- | ------------------------------- | ---------- | -------------- |
+| 1   | This plan                                         | `docs/auth-implementation-plan` | `docs`     | #26 open       |
+| 2   | Schema and SQL: sessions, identities              | `feat/identity-schema`          | `db`       | #27 open       |
+| 3   | Core: session tokens, PKCE, policy, device label  | `feat/identity-core`            | `core`     | #28 open       |
+| 4   | API: cookie sessions, CSRF, `auth/*`, `sessions`  | `feat/identity-sessions-api`    | `api`      | #29 open       |
+| 5   | API: GitHub login (client, routes, metrics, lint) | `feat/identity-github`          | `api`      | #30 open       |
+| 6   | Web: sign-in, session probe, sessions and keys    | `feat/web-sign-in`              | `web`      | #31 open       |
+| 7   | Security headers (CSP and friends)                | `feat/api-security-headers`     | `api`      | #32 open       |
+| 8   | Operations: link and key scripts, runbook         | `feat/identity-operations`      | `ci`       | #33 open       |
+| 9   | Crawler-readable showcase (independent)           | `feat/web-static-showcase`      | `web`      | #34 open       |
+
+PRs 2 to 8 are a **stack**: each is based on the previous branch, so each diff shows only its own step. Merge them in order; after each squash merge the next is rebased onto `main`. PR 9 is based on `main` and can merge at any time.
 
 Each PR ships **dark**: with the new configuration absent the application behaves exactly as today. Each PR is rebased on `main`, squash-merged, and stays near the 400 changed line target (generated migrations and the lockfile excepted).
 
@@ -391,3 +393,16 @@ Order matters; each step is reversible.
 - No cookie value, code, state or token appears in any log line (tested).
 - ADR 15, `rules.md` (rule 16 exception, rule 19 redact list), `docs/deploy.md` and the README describe the system as it is.
 - Section 0 of this file is updated to reflect what shipped, and any divergence from the ADR is recorded in the ADR.
+
+## 9. Where the build differed from this plan
+
+Recorded so the plan stays honest. None of these change a decision in the ADR.
+
+- **`auth/session` and the sessions routes** are in the management group (the general rate limit), not the tighter `auth/*` budget, which applies to the two GitHub routes. `POST /auth/logout` is a plain route outside the authenticator (it must succeed with a dead session) and is not in the OpenAPI document.
+- **`app.ts` was over the 300 line cap twice**, so the error handler (PR 4) and then the ingest route (PR 5) moved to their own modules. No behaviour changed; the existing tests are the proof.
+- **Two more SQL functions than listed:** `revokeAllSessions` ("sign out everywhere", for the runbook) and `findUserByRef` (id or email, never creating). `listSessions` takes the current time, and `deleteStaleSessions` takes `now` and an idle cut-off.
+- **Config:** a blank value for the GitHub settings reads as not set, because compose passes an unset variable as an empty string (found while wiring compose in PR 8).
+- **The CSP guard found a real bug** (PR 7): Vite inlined a font as a `data:` url, which `font-src 'self'` blocks. `assetsInlineLimit` is now `0`.
+- **The dashboard gained an "Access" page** (sessions and API keys), a rail item beside Events, Deliveries, Sources and Endpoints.
+- **A failed sign-in lands on `/?login=denied` or `/?login=failed`** (a query before the hash), which the sign-in screen explains and then removes from the address.
+- **The login lookup** (`--github-login`) lives in `apps/api/src/github.ts`, the one file allowed to call `fetch`, so the exception stays one file wide.
