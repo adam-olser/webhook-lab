@@ -1,6 +1,6 @@
 # Deploying to a free VM
 
-One Oracle Cloud Always Free ARM VM runs everything with `deploy/compose.prod.yml`: Caddy (HTTPS), api, worker, Postgres 18, Redis 8. Why this and not a platform: [ADR 14](decisions/0014-free-single-vm-hosting.md). Cost: $0. The price is that you operate it, and Oracle can change or reclaim the free tier (see [Risks](#risks)).
+One free VM runs everything with `deploy/compose.prod.yml`: either a **Google Cloud e2-micro** (Always Free, x86, 1 GB) or an **Oracle Cloud Always Free** ARM VM (2 OCPU, 12 GB). Pick one in step 1; everything after it is the same except where marked. Caddy (HTTPS), api, worker, Postgres 18, Redis 8. Why this and not a platform: [ADR 14](decisions/0014-free-single-vm-hosting.md). Cost: $0. The price is that you operate it, and the providers can change their free tiers (see [Risks](#risks)).
 
 ```
 GitHub (push to main) -> ci -> deploy workflow: build arm64 images -> ghcr.io -> ssh -> deploy.sh -> smoke test
@@ -12,11 +12,39 @@ GitHub (push to main) -> ci -> deploy workflow: build arm64 images -> ghcr.io ->
 
 ## One-off setup
 
-Needed: an Oracle Cloud account (a credit card is requested for verification), a free DuckDNS name (or a domain of your own), a Cloudflare account for R2 backups (free 10 GB), a machine to generate keys on.
+Needed: an account on the provider you pick (both ask for a card at sign-up), a free DuckDNS name (or a domain of your own), a Cloudflare account for R2 backups (free 10 GB), a machine to generate keys on.
 
 ### 1. The VM
 
-1. Create an instance: Ubuntu 24.04 (aarch64), shape `VM.Standard.A1.Flex`, 2 OCPU and 12 GB (the current Always Free ceiling; check [Oracle's page](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm), the limits were halved in 2026). "Out of capacity" is common: retry later or try another availability domain.
+Pick one.
+
+#### 1a. Google Cloud e2-micro (1 GB, x86)
+
+Google's [Always Free](https://cloud.google.com/free/docs/compute-getting-started) covers one e2-micro VM per month in a US region. The $300 trial credit on the sign-up page is a separate, time-limited offer; the e2-micro stays free after it as long as you stay inside the limits. Anything outside them is billed to your card.
+
+1. Before creating anything, set a **budget alert** (Billing, Budgets) at about $1.
+2. Compute Engine, create instance: region `us-central1`, `us-east1` or `us-west1`; machine type `e2-micro`; boot disk Ubuntu 24.04 LTS (x86/64), **Standard persistent disk, 30 GB or less**; tick **Allow HTTP traffic** and **Allow HTTPS traffic**. Keep the default *ephemeral* external IP and do not reserve a static one (a reserved address can be billed).
+3. The ephemeral IP changes whenever the VM is stopped and started (not on reboot). `deploy/duckdns.sh` (step 2) keeps the DNS name correct.
+4. Add the swap file; 1 GB is tight for two Node processes, Postgres and Redis:
+   ```bash
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   echo 'vm.swappiness=20' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl --system
+   ```
+5. Memory limits: append [production-1gb.env.example](../deploy/production-1gb.env.example) to `.env` in step 3. Measured on the production stack under about 26 events/s for a minute: api ~110 MB, worker ~115 MB, Postgres ~55 MB, Redis 14 MB, Caddy 19 MB, about 330 MB together, with nothing OOM-killed or restarted. The limits in that file are the caps.
+6. Set the repository variable `DEPLOY_PLATFORMS=linux/amd64` in step 4 (the default is arm64 for Oracle).
+7. Your SSH user is not `ubuntu`: use the username the console shows, for `DEPLOY_USER` and in `cron.example`. Skip the keepalive cron line (that is an Oracle policy).
+8. Install Docker and the tools:
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker "$USER"         # log out and in again; docker group is root-equivalent
+   sudo apt-get install -y age rclone unattended-upgrades
+   sudo install -d -o "$USER" -g "$USER" /opt/webhook-lab
+   ```
+
+#### 1b. Oracle Cloud Always Free (ARM, 12 GB)
+
+1. Create an instance: Ubuntu 24.04 (aarch64), shape `VM.Standard.A1.Flex`, 2 OCPU and 12 GB (the current Always Free ceiling; check [Oracle's page](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm), the limits were halved in 2026). "Out of capacity" is common: retry later or try another availability domain. Sign-up card checks sometimes fail; see the troubleshooting notes in the project history if yours does.
 2. In the subnet's security list allow ingress TCP 80 and 443 from anywhere, and 22 from your own address only.
 3. Oracle's Ubuntu images also carry host firewall rules that block 80/443. If the site does not answer once the security list is open, add them:
    ```bash
@@ -31,10 +59,11 @@ Needed: an Oracle Cloud account (a credit card is requested for verification), a
    sudo apt-get install -y age rclone unattended-upgrades
    sudo install -d -o ubuntu -g ubuntu /opt/webhook-lab
    ```
+   Keep the keepalive cron line (see [Risks](#risks)); the default `DEPLOY_PLATFORMS` (arm64) is right.
 
 ### 2. DNS
 
-Create `<name>.duckdns.org` pointing at the VM's public IP. Caddy gets the certificate itself on first start (port 80 must be reachable).
+Create `<name>.duckdns.org` pointing at the VM's public IP. Caddy gets the certificate itself on first start (port 80 must be reachable). On Google Cloud also put `DUCKDNS_DOMAIN` (the name without `.duckdns.org`) and `DUCKDNS_TOKEN` in `.env` and enable the `duckdns.sh` cron line, so the name follows the IP if the VM is ever stopped.
 
 ### 3. Secrets on the server
 
@@ -55,7 +84,7 @@ Set `DOMAIN`, `IMAGE_PREFIX=ghcr.io/adam-olser/webhook-lab` and leave `TAG=lates
 2. **Deploy key.** `ssh-keygen -t ed25519 -f deploy_key -N ''`; append `deploy_key.pub` to `~/.ssh/authorized_keys` on the VM.
 3. **Host key.** `ssh-keyscan -t ed25519 <host>` gives the line for `DEPLOY_KNOWN_HOSTS`. Compare its fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run on the VM, so you pin the real key.
 4. **Environment** `production` (Settings, Environments), secrets: `DEPLOY_HOST`, `DEPLOY_USER` (`ubuntu`), `DEPLOY_SSH_KEY` (contents of `deploy_key`), `DEPLOY_KNOWN_HOSTS`. Optionally add yourself as a required reviewer.
-5. **Repository variables:** `PUBLIC_URL` (`https://<name>.duckdns.org`) and finally `DEPLOY_ENABLED=true`.
+5. **Repository variables:** `PUBLIC_URL` (`https://<name>.duckdns.org`), `DEPLOY_PLATFORMS=linux/amd64` on Google Cloud, and finally `DEPLOY_ENABLED=true`. If the images were already published as arm64, merge any change to `main` (or run the *deploy* workflow with an empty `tag`) after setting it so amd64 images exist before the first deploy.
 6. Run the **deploy** workflow from the Actions tab (leave `tag` empty). It copies the compose file, Caddyfile and scripts, runs migrations, starts the stack, and smoke tests the public URL.
 
 ### 5. First use
@@ -91,10 +120,11 @@ sudo cp cron.example /etc/cron.d/webhook-lab
 
 ## If the VM is lost
 
-Oracle can stop or reclaim a free instance. Recovery is this document again on a new VM: repeat setup steps 1 to 4 (same `.env` values, especially `ENCRYPTION_KEY`), start Postgres only (`docker compose ... up -d postgres`), restore the latest backup, then run the deploy workflow. Expect the api to need a new IP in DNS.
+A free instance can be stopped, reclaimed or lose its disk. Recovery is this document again on a new VM: repeat setup steps 1 to 4 (same `.env` values, especially `ENCRYPTION_KEY`), start Postgres only (`docker compose ... up -d postgres`), restore the latest backup, then run the deploy workflow. Expect the api to need a new IP in DNS.
 
 ## Risks
 
+- **Google Cloud:** anything outside the Always Free limits is billed (region, disk size, traffic beyond the free amount, a reserved static IP). Keep the budget alert, and look at the billing report after the first week. 1 GB RAM means swap under spikes; a slow standard disk makes swap slower still.
 - **Oracle's free tier is not a contract.** Limits changed in 2026 and instances above them were stopped. The keepalive cron exists because an instance with 95th-percentile CPU under 20% for 7 days is treated as idle; delete it if you move to a paid account.
 - **One server, one copy of the data.** Backups go to a different provider (R2) and are encrypted before they leave the VM; the private key is only useful to whoever holds it, so keep it.
 - **Trust in the proxy.** `TRUST_PROXY=true` is only safe because nothing but Caddy can reach the api. Do not publish port 3000.

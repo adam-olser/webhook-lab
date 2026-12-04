@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "${DEPLOY_DIR:-/opt/webhook-lab}"
 dc() { docker compose --env-file .env -f compose.prod.yml "$@"; }
-up() { dc up -d --wait --wait-timeout 180 --remove-orphans; }
+up() { dc up -d --wait --wait-timeout 300 --remove-orphans; }
 
 current=$(cat .deployed-tag 2>/dev/null || true)
 previous=$(cat .previous-tag 2>/dev/null || true)

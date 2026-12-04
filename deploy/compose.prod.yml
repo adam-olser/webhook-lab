@@ -15,6 +15,7 @@ x-app-env: &app-env
   PUBLIC_SOURCE_IDS: ${PUBLIC_SOURCE_IDS:-}
   TRUST_PROXY: 'true'
   LOG_LEVEL: ${LOG_LEVEL:-info}
+  NODE_OPTIONS: ${NODE_OPTIONS:-}
 
 services:
   caddy:
@@ -49,7 +50,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-    mem_limit: 512m
+    mem_limit: ${API_MEM_LIMIT:-512m}
     logging: *logging
 
   worker:
@@ -59,7 +60,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-    mem_limit: 512m
+    mem_limit: ${WORKER_MEM_LIMIT:-512m}
     logging: *logging
 
   # One-off: runs to completion before api and worker start, on every `up`.
@@ -80,12 +81,23 @@ services:
       POSTGRES_USER: webhook
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: webhook_lab
+    # Tunable for a small VM (see production.env.example). max_connections covers the api and worker pools.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-100}
+      - -c
+      - work_mem=${PG_WORK_MEM:-4MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-512MB}
     volumes: ['pgdata:/var/lib/postgresql']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U webhook -d webhook_lab']
       interval: 5s
       retries: 10
-    mem_limit: 1g
+    mem_limit: ${PG_MEM_LIMIT:-1g}
     logging: *logging
 
   # BullMQ only moves delivery ids and Postgres owns the state, but noeviction is still required:
@@ -99,7 +111,7 @@ services:
         '--appendonly',
         'yes',
         '--maxmemory',
-        '200mb',
+        '${REDIS_MAXMEMORY:-200mb}',
         '--maxmemory-policy',
         'noeviction',
       ]
@@ -108,7 +120,7 @@ services:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       retries: 10
-    mem_limit: 300m
+    mem_limit: ${REDIS_MEM_LIMIT:-300m}
     logging: *logging
 
 volumes:

@@ -119,7 +119,7 @@ What is never returned: payloads, headers, ingest keys, signing secrets, target 
 
 ## Deploying
 
-Free single-VM setup (Oracle Always Free, Caddy, compose, GHCR images, encrypted off-site backups): [docs/deploy.md](docs/deploy.md). Pushes to `main` build and publish arm64 images; the deploy job is off until the server exists (`DEPLOY_ENABLED=true`).
+Free single-VM setup (Google Cloud e2-micro or Oracle Always Free, Caddy, compose, GHCR images, encrypted off-site backups): [docs/deploy.md](docs/deploy.md). Pushes to `main` build and publish images (arm64 by default, `DEPLOY_PLATFORMS` to change); the deploy job is off until the server exists (`DEPLOY_ENABLED=true`).
 
 ## Status
 

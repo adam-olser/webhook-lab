@@ -24,6 +24,7 @@ jobs:
       - run: pnpm knip
       - run: pnpm --filter @webhook-lab/web build
       - run: docker compose --env-file deploy/production.env.example -f deploy/compose.prod.yml config -q
+      - run: docker compose --env-file deploy/production.env.example --env-file deploy/production-1gb.env.example -f deploy/compose.prod.yml config -q
 
   # A backup that has never been restored does not count: dump, encrypt, upload, restore, compare.
   backup-restore:
