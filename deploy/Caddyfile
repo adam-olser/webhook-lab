@@ -3,6 +3,9 @@
 {$DOMAIN} {
 	encode zstd gzip
 
+	# Browsers keep to https for a year once they have seen the site over it.
+	header Strict-Transport-Security "max-age=31536000"
+
 	# The showcase's own webhook receiver: POST https://<host>/hooks/demo answers 200. It never reads
 	# the body, so there is nothing to log or leak, and unlike a third-party catcher it does not expire.
 	handle /hooks/demo {

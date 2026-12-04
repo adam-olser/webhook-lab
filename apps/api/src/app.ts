@@ -17,6 +17,7 @@ import { publicRoutes } from './routes/public';
 import { registerErrorHandler } from './error-handler';
 import type { GithubPort } from './github';
 import { registerIngest } from './ingest';
+import { registerSecurityHeaders } from './security-headers';
 import { registerWeb } from './web';
 
 export interface AppDeps {
@@ -104,6 +105,7 @@ export function buildApp({
   });
 
   registerErrorHandler(app);
+  registerSecurityHeaders(app);
 
   // Routes are added after the rate-limit plugin has loaded, or its per-route config is ignored.
   app.after(() => {
