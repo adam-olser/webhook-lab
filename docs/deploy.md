@@ -95,7 +95,7 @@ docker compose --env-file .env -f compose.prod.yml exec api sh -c \
   'cd /app/apps/api && ./node_modules/.bin/tsx src/scripts/create-api-key.ts you@example.com'
 ```
 
-Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `docker compose --env-file .env -f compose.prod.yml up -d`.
+Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo` answers `200` to any `POST` and never reads the body (a route in `deploy/Caddyfile`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `docker compose --env-file .env -f compose.prod.yml up -d`.
 
 ### 6. Backups
 

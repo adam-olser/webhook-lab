@@ -25,6 +25,7 @@ jobs:
       - run: pnpm --filter @webhook-lab/web build
       - run: docker compose --env-file deploy/production.env.example -f deploy/compose.prod.yml config -q
       - run: docker compose --env-file deploy/production.env.example --env-file deploy/production-1gb.env.example -f deploy/compose.prod.yml config -q
+      - run: docker run --rm -e DOMAIN=example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
 
   # A backup that has never been restored does not count: dump, encrypt, upload, restore, compare.
   backup-restore:

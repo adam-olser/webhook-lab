@@ -2,5 +2,16 @@
 # `http://localhost` to test without TLS.
 {$DOMAIN} {
 	encode zstd gzip
-	reverse_proxy api:3000
+
+	# The showcase's own webhook receiver: POST https://<host>/hooks/demo answers 200. It never reads
+	# the body, so there is nothing to log or leak, and unlike a third-party catcher it does not expire.
+	handle /hooks/demo {
+		@post method POST
+		respond @post "ok" 200
+		respond 405
+	}
+
+	handle {
+		reverse_proxy api:3000
+	}
 }
