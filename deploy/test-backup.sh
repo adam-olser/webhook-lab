@@ -9,7 +9,13 @@ cleanup() { docker rm -f "$c" > /dev/null 2>&1 || true; rm -rf "$work"; }
 trap cleanup EXIT
 
 docker run -d --name "$c" -e POSTGRES_USER=webhook -e POSTGRES_PASSWORD=test -e POSTGRES_DB=webhook_lab postgres:18 > /dev/null
-for _ in $(seq 1 30); do docker exec "$c" pg_isready -U webhook -d webhook_lab > /dev/null 2>&1 && break; sleep 1; done
+# The image runs a temporary server while it initialises, then restarts: pg_isready passes on the
+# temporary one. The real server is the second "ready to accept connections" in the log.
+for _ in $(seq 1 60); do
+  [ "$(docker logs "$c" 2>&1 | grep -c 'ready to accept connections')" -ge 2 ] && break
+  sleep 1
+done
+docker exec "$c" psql -U webhook -d webhook_lab -c 'SELECT 1' > /dev/null
 psql() { docker exec -i "$c" psql -U webhook -v ON_ERROR_STOP=1 -tA "$@"; }
 
 psql -d webhook_lab > /dev/null <<'SQL'
