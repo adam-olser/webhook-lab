@@ -50,12 +50,14 @@ export interface AppDeps {
   readonly encryptionKey: Buffer;
   readonly apiKeyPepper: string;
   readonly metrics?: ApiMetrics;
-  /** Requests per minute: ingest is limited per ingest key, management per api key. */
+  /** Requests per minute: ingest is limited per ingest key, management and public per client address. */
   readonly limits?: { ingest: number; management: number; public?: number };
   /** Sources shown by the unauthenticated /public routes. Empty (default) disables them. */
   readonly publicSourceIds?: readonly SourceId[];
   /** Built dashboard directory, served at / (hashed assets immutable, index.html revalidated). */
   readonly webRoot?: string;
+  /** True behind a reverse proxy that sets x-forwarded-for, so req.ip is the real client. */
+  readonly trustProxy?: boolean;
   readonly config: Pick<
     Config,
     | 'LOG_LEVEL'
@@ -91,6 +93,7 @@ export function buildApp({
   limits = { ingest: 600, management: 300 },
   publicSourceIds = [],
   webRoot,
+  trustProxy = false,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: {
@@ -100,6 +103,7 @@ export function buildApp({
       serializers: { req: (r: { method?: string }) => ({ method: r.method ?? 'UNKNOWN' }) },
       ...(logStream ? { stream: logStream } : {}),
     },
+    trustProxy,
     bodyLimit: config.INGRESS_BODY_LIMIT_BYTES,
     genReqId: () => randomUUID(),
   });
@@ -160,7 +164,6 @@ export function buildApp({
     registerRoutes(app, publicList, () => Promise.resolve('public'), {
       max: limits.public ?? 120,
       timeWindow: '1 minute',
-      byIp: true,
     });
     app.addHook('onSend', (req, reply, payload, done) => {
       if (req.routeOptions.url?.startsWith('/api/v1/public/') === true) {
