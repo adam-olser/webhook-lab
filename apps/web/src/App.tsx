@@ -3,6 +3,7 @@ import { getKey, setKey } from './api';
 import { Deliveries } from './Deliveries';
 import { Endpoints } from './Endpoints';
 import { Events } from './Events';
+import { SignOutContext } from './session';
 import { AdminShell, type Page } from './Shell';
 import { Showcase } from './Showcase';
 import { Sources } from './Sources';
@@ -64,26 +65,25 @@ export function App() {
     );
   }
 
+  const signOut = () => {
+    setKey('');
+    setKeyState('');
+  };
   return (
-    <AdminShell
-      page={tab}
-      onPage={setTab}
-      onSignOut={() => {
-        setKey('');
-        setKeyState('');
-      }}
-    >
-      <StatsBar
-        active={tab === 'Deliveries' ? status : undefined}
-        onPick={(s) => {
-          setStatus(s);
-          setTab('Deliveries');
-        }}
-      />
-      {tab === 'Events' && <Events />}
-      {tab === 'Deliveries' && <Deliveries status={status} onStatus={setStatus} />}
-      {tab === 'Sources' && <Sources />}
-      {tab === 'Endpoints' && <Endpoints />}
-    </AdminShell>
+    <SignOutContext.Provider value={signOut}>
+      <AdminShell page={tab} onPage={setTab} onSignOut={signOut}>
+        <StatsBar
+          active={tab === 'Deliveries' ? status : undefined}
+          onPick={(s) => {
+            setStatus(s);
+            setTab('Deliveries');
+          }}
+        />
+        {tab === 'Events' && <Events />}
+        {tab === 'Deliveries' && <Deliveries status={status} onStatus={setStatus} />}
+        {tab === 'Sources' && <Sources />}
+        {tab === 'Endpoints' && <Endpoints />}
+      </AdminShell>
+    </SignOutContext.Provider>
   );
 }

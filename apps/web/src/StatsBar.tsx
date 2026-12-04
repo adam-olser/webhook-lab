@@ -9,7 +9,7 @@ export function StatsBar({
   onPick,
 }: {
   active: string | undefined;
-  onPick: (s: string) => void;
+  onPick: (s: string | undefined) => void;
 }) {
   const q = useQuery({ queryKey: ['stats'], queryFn: () => api(stats, 'GET', '/stats') });
   const d = q.data?.deliveries ?? {};
@@ -36,7 +36,7 @@ export function StatsBar({
             className={`stat-btn ${s}`}
             aria-pressed={active === s}
             onClick={() => {
-              onPick(s);
+              onPick(active === s ? undefined : s);
             }}
           >
             <StatusGlyph status={s} />

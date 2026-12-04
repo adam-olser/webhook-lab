@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, event, page } from './api';
 import { EventPane } from './EventPane';
 import { useSources } from './lookups';
-import { Empty, GettingStarted, Rel, short, Skeleton } from './ui';
+import { Empty, GettingStarted, LoadError, Rel, short, Skeleton } from './ui';
 
 const eventPage = page(event);
 
@@ -47,7 +47,7 @@ export function Events() {
           </select>
         </div>
         {q.isError ? (
-          <div className="banner err">Could not load events. Is the API running?</div>
+          <LoadError error={q.error} what="events" />
         ) : q.isPending ? (
           <Skeleton />
         ) : events.length === 0 ? (

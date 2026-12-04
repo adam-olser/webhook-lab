@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { ApiError } from './api';
 import { relativeTime, subscribeToClock } from './relative-time';
+import { useSignOut } from './session';
 
 export const STATUSES = ['pending', 'processing', 'succeeded', 'failed', 'cancelled'] as const;
 
@@ -102,6 +104,26 @@ export function Copy({ text, label = 'Copy' }: { text: string; label?: string })
     >
       {done ? 'Copied' : label}
     </button>
+  );
+}
+
+/** A failed load. A rejected key is not an outage, so it gets its own words and a way out. */
+export function LoadError({ error, what }: { error: unknown; what: string }) {
+  const signOut = useSignOut();
+  if (error instanceof ApiError && error.status === 401)
+    return (
+      <div role="alert" className="banner warn">
+        <strong>That key was not accepted</strong>
+        <span>It may have been revoked. Sign in again with a current key.</span>
+        <button className="btn small" onClick={signOut}>
+          Sign in again
+        </button>
+      </div>
+    );
+  return (
+    <div role="alert" className="banner err">
+      Could not load {what}. Is the API running?
+    </div>
   );
 }
 

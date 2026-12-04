@@ -230,6 +230,14 @@ pre {
   background: var(--err-bg);
   color: var(--err);
 }
+.banner.warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
 .banner.ok {
   background: var(--ok-bg);
   color: var(--ok);
