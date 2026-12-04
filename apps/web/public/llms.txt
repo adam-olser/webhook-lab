@@ -1,0 +1,16 @@
+# Webhook Lab
+
+> A webhook relay. It receives events, fans each one out to its subscribed endpoints, signs and retries every delivery with backoff, and keeps every attempt on record. The public page and the data below show aggregate activity only: no payloads, URLs or credentials.
+
+## Live data (JSON, no authentication)
+
+- [Overview](/api/v1/public/overview): source names, deliveries by status, events received, and p50 and p95 latency of successful attempts
+- [Traffic](/api/v1/public/timeseries?window=24h): events and delivery attempts per time bucket (windows: 1h, 6h, 24h, 7d)
+- [Recent events](/api/v1/public/events?limit=20): event type, time, and for each delivery the endpoint name, its status and the attempt count
+
+## How it works
+
+1. A source gets an event on its own ingest URL; signed sources are verified first.
+2. The event and one delivery per subscribed endpoint are stored in one transaction.
+3. Each delivery is signed (Standard Webhooks) and retried with backoff until it succeeds or runs out of attempts.
+4. Every attempt is recorded with its status and latency, and any delivery can be replayed.
