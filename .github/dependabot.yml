@@ -12,3 +12,8 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      # Node 25+ ships without corepack (the Dockerfile's pnpm install), and .nvmrc and CI pin 24.
+      # Moving runtimes is a deliberate change, not a bump.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
