@@ -121,7 +121,7 @@ describe('App', () => {
 
   it('shows the public showcase to a visitor without a key', async () => {
     renderApp();
-    expect(await screen.findByText('Live webhook traffic')).toBeTruthy();
+    expect(await screen.findByText(/Every event in\. Every delivery out/)).toBeTruthy();
     expect(screen.queryByPlaceholderText('whk_...')).toBeNull();
   });
 

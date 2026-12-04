@@ -1,12 +1,12 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
-import { api, delivery, endpoint, page, type Delivery } from './api';
+import { api, delivery, page, type Delivery } from './api';
 import { Attempts } from './Attempts';
 import { useToast } from './toast';
-import { Badge, Empty, Rel, short, Skeleton, STATUSES } from './ui';
+import { useEndpoints } from './lookups';
+import { Badge, Empty, LoadError, Rel, short, Skeleton } from './ui';
 
 const deliveryPage = page(delivery);
-const endpointPage = page(endpoint);
 
 export function useReplay() {
   const client = useQueryClient();
@@ -95,14 +95,6 @@ function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, s
   );
 }
 
-export function useEndpointNames(): Map<string, string> {
-  const q = useQuery({
-    queryKey: ['endpoints'],
-    queryFn: () => api(endpointPage, 'GET', '/endpoints?limit=200'),
-  });
-  return new Map((q.data?.items ?? []).map((e) => [e.id, e.name]));
-}
-
 export function Deliveries({
   status,
   onStatus,
@@ -110,15 +102,17 @@ export function Deliveries({
   status: string | undefined;
   onStatus: (s: string | undefined) => void;
 }) {
-  const names = useEndpointNames();
+  const [endpointId, setEndpointId] = useState('');
+  const endpoints = useEndpoints();
+  const names = endpoints.names;
   const q = useInfiniteQuery({
-    queryKey: ['deliveries', status],
+    queryKey: ['deliveries', status, endpointId],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       api(
         deliveryPage,
         'GET',
-        `/deliveries?limit=50${status ? `&status=${status}` : ''}${pageParam ? `&cursor=${pageParam}` : ''}`,
+        `/deliveries?limit=50${status ? `&status=${status}` : ''}${endpointId ? `&endpointId=${endpointId}` : ''}${pageParam ? `&cursor=${pageParam}` : ''}`,
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -126,28 +120,39 @@ export function Deliveries({
   return (
     <section>
       <div className="toolbar">
-        <button
-          className={`btn ${status === undefined ? 'primary' : ''}`}
-          onClick={() => {
-            onStatus(undefined);
+        <label htmlFor="endpoint-filter" className="muted">
+          Endpoint
+        </label>
+        <select
+          id="endpoint-filter"
+          value={endpointId}
+          onChange={(e) => {
+            setEndpointId(e.target.value);
           }}
         >
-          all
-        </button>
-        {STATUSES.map((s) => (
-          <button
-            key={s}
-            className={`btn ${status === s ? 'primary' : ''}`}
-            onClick={() => {
-              onStatus(s);
-            }}
-          >
-            {s}
-          </button>
-        ))}
+          <option value="">All endpoints</option>
+          {endpoints.items.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </select>
+        {status !== undefined && (
+          <>
+            <span className="muted">Status: {status}</span>
+            <button
+              className="btn small"
+              onClick={() => {
+                onStatus(undefined);
+              }}
+            >
+              Show all
+            </button>
+          </>
+        )}
       </div>
       {q.isError ? (
-        <div className="banner err">Could not load deliveries.</div>
+        <LoadError error={q.error} what="deliveries" />
       ) : q.isPending ? (
         <Skeleton />
       ) : rows.length === 0 ? (

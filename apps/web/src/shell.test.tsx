@@ -100,6 +100,21 @@ describe('delivery stats bar', () => {
   });
 });
 
+describe('status filter toggle', () => {
+  it('clears the filter when the active status is clicked again', async () => {
+    renderApp();
+    await userEvent.click(await screen.findByRole('button', { name: '1 failed' }));
+    expect(screen.getByRole('button', { name: '1 failed' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await userEvent.click(screen.getByRole('button', { name: '1 failed' }));
+    expect(screen.getByRole('button', { name: '1 failed' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Deliveries' })).toBeTruthy();
+  });
+});
+
 describe('Badge', () => {
   it('pairs the colour with a shape that differs for every status', () => {
     const shapes = new Set<string>();

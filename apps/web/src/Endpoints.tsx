@@ -3,11 +3,17 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { api, endpoint, page, source } from './api';
 import { useToast } from './toast';
-import { Copy, Empty, Skeleton } from './ui';
+import { Copy, Empty, LoadError, Skeleton } from './ui';
 
 const endpointPage = page(endpoint);
 const sourcePage = page(source);
 const created = endpoint.extend({ signingSecret: z.string() });
+
+const WHY_DISABLED: Record<string, string> = {
+  gone_410:
+    'The receiver answered 410 Gone, so deliveries stopped. Enable it again when the URL works.',
+  manual: 'Disabled by you. Enable it to resume deliveries.',
+};
 
 export function Endpoints() {
   const client = useQueryClient();
@@ -80,7 +86,7 @@ export function Endpoints() {
           Signing secret, shown once: <code>{secret}</code> <Copy text={secret} />
         </div>
       )}
-      {q.isError && <div className="banner err">Could not load endpoints.</div>}
+      {q.isError && <LoadError error={q.error} what="endpoints" />}
       {q.isPending && <Skeleton rows={3} />}
       {q.data?.items.length === 0 && (
         <Empty>No endpoints yet. An endpoint is a URL of yours that should receive events.</Empty>
@@ -111,9 +117,10 @@ export function Endpoints() {
                 Archive
               </button>
             </div>
-            <div className="mono muted" style={{ margin: '6px 0' }}>
-              {e.targetUrl}
-            </div>
+            <div className="mono muted url-line">{e.targetUrl}</div>
+            {!e.isActive && WHY_DISABLED[e.disabledReason ?? ''] !== undefined && (
+              <p className="muted hint">{WHY_DISABLED[e.disabledReason ?? '']}</p>
+            )}
             <form
               className="row-flex"
               onSubmit={(ev) => {

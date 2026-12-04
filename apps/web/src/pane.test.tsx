@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventDrawer } from './EventDrawer';
+import { EventPane } from './EventPane';
 
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
 
@@ -43,9 +43,11 @@ beforeEach(() => {
             },
           ],
         });
-      if (url.includes('/endpoints')) return json({ items: [], nextCursor: null });
+      if (url.includes('/endpoints') || url.includes('/sources'))
+        return json({ items: [], nextCursor: null });
       return json({
         id: 'e1',
+        sourceId: 's1',
         eventType: 'order.created',
         externalEventId: 'ext-9',
         receivedAt: '2026-01-01T12:00:00.000Z',
@@ -66,17 +68,18 @@ const open = (onClose = vi.fn()) => {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <EventDrawer id="e1" onClose={onClose} />
+      <EventPane id="e1" onClose={onClose} />
     </QueryClientProvider>,
   );
   return onClose;
 };
 
-describe('EventDrawer', () => {
+describe('EventPane', () => {
   it('shows the event, its payload and the delivery timeline', async () => {
     open();
     expect(await screen.findByText('order.created')).toBeTruthy();
-    expect(await screen.findByText(/"orderId": "o_1"/)).toBeTruthy();
+    expect(await screen.findByText('"orderId"')).toBeTruthy();
+    expect(screen.getByText('"o_1"')).toBeTruthy();
     expect(await screen.findByText('Attempt 1 · 200')).toBeTruthy();
     expect(screen.getByText('Delivered')).toBeTruthy();
   });

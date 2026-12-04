@@ -14,7 +14,9 @@ export const source = z.object({
   name: z.string(),
   ingestKey: z.string(),
   signed: z.boolean(),
+  createdAt: z.string(),
 });
+export type Source = z.infer<typeof source>;
 export const endpoint = z.object({
   id: z.string(),
   name: z.string(),
@@ -24,6 +26,7 @@ export const endpoint = z.object({
 });
 export const event = z.object({
   id: z.string(),
+  sourceId: z.string(),
   eventType: z.string().nullable(),
   externalEventId: z.string().nullable(),
   receivedAt: z.string(),
