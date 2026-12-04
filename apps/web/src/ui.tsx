@@ -3,8 +3,78 @@ import { relativeTime, subscribeToClock } from './relative-time';
 
 export const STATUSES = ['pending', 'processing', 'succeeded', 'failed', 'cancelled'] as const;
 
+/** A shape per status, so colour is never the only signal. Sized and coloured by its parent. */
+export function StatusGlyph({ status }: { status: string }) {
+  return (
+    <svg className="glyph" width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
+      {status === 'succeeded' ? (
+        <>
+          <circle cx="7" cy="7" r="7" fill="currentColor" />
+          <path
+            d="M4 7.2l2 2L10 5"
+            stroke="var(--glyph-ink)"
+            strokeWidth="1.6"
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      ) : status === 'failed' ? (
+        <>
+          <path
+            d="M7 1l6.5 11.5h-13z"
+            fill="currentColor"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M7 5.6v3M7 10.3v.1"
+            stroke="var(--glyph-ink)"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </>
+      ) : status === 'pending' ? (
+        <circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      ) : status === 'processing' ? (
+        <>
+          <circle
+            cx="7"
+            cy="7"
+            r="5.6"
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.3"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M7 1.4a5.6 5.6 0 0 1 5.6 5.6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </>
+      ) : status === 'cancelled' ? (
+        <>
+          <circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M4.6 7h4.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </>
+      ) : (
+        <circle cx="7" cy="7" r="3" fill="currentColor" />
+      )}
+    </svg>
+  );
+}
+
 export function Badge({ status }: { status: string }) {
-  return <span className={`badge ${status}`}>{status}</span>;
+  return (
+    <span className={`badge ${status}`}>
+      <StatusGlyph status={status} />
+      {status}
+    </span>
+  );
 }
 
 /** "5s ago" / "in 2m". Re-renders only when its own text changes (see relative-time.ts). */

@@ -132,7 +132,7 @@ describe('App', () => {
     await userEvent.click(screen.getByText('Continue'));
     expect(sessionStorage.getItem('webhook-lab-api-key')).toBe('whk_test');
     expect(await screen.findByText('Sign out')).toBeTruthy();
-    expect(screen.getByText('Events')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Events' })).toBeTruthy();
   });
 
   it('sends the key as a bearer token and shows the empty state', async () => {

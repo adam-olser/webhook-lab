@@ -3,13 +3,11 @@ import { getKey, setKey } from './api';
 import { Deliveries } from './Deliveries';
 import { Endpoints } from './Endpoints';
 import { Events } from './Events';
+import { AdminShell, type Page } from './Shell';
 import { Showcase } from './Showcase';
 import { Sources } from './Sources';
 import { Logo } from './ui';
 import { StatsBar } from './StatsBar';
-
-const TABS = ['Events', 'Deliveries', 'Sources', 'Endpoints'] as const;
-type Tab = (typeof TABS)[number];
 
 /** `#/admin` is the dashboard; anyone with a stored key lands there, everyone else sees the showcase. */
 function useAdminRoute(hasKey: boolean): boolean {
@@ -31,7 +29,7 @@ function useAdminRoute(hasKey: boolean): boolean {
 export function App() {
   const [key, setKeyState] = useState(getKey());
   const admin = useAdminRoute(key !== '');
-  const [tab, setTab] = useState<Tab>('Events');
+  const [tab, setTab] = useState<Page>('Events');
   const [status, setStatus] = useState<string | undefined>();
 
   if (!admin) return <Showcase />;
@@ -67,32 +65,14 @@ export function App() {
   }
 
   return (
-    <div className="wrap">
-      <header className="top">
-        <div className="brand">
-          <Logo />
-          <h1>
-            Webhook Lab <small>refreshes every 3 s</small>
-          </h1>
-        </div>
-        <div className="row-flex">
-          <span className="live">
-            <span className="dot" /> live
-          </span>
-          <a className="btn small" href="#/showcase">
-            Public page
-          </a>
-          <button
-            className="btn small"
-            onClick={() => {
-              setKey('');
-              setKeyState('');
-            }}
-          >
-            Sign out
-          </button>
-        </div>
-      </header>
+    <AdminShell
+      page={tab}
+      onPage={setTab}
+      onSignOut={() => {
+        setKey('');
+        setKeyState('');
+      }}
+    >
       <StatsBar
         active={tab === 'Deliveries' ? status : undefined}
         onPick={(s) => {
@@ -100,23 +80,10 @@ export function App() {
           setTab('Deliveries');
         }}
       />
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            className={t === tab ? 'on' : ''}
-            onClick={() => {
-              setTab(t);
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
       {tab === 'Events' && <Events />}
       {tab === 'Deliveries' && <Deliveries status={status} onStatus={setStatus} />}
       {tab === 'Sources' && <Sources />}
       {tab === 'Endpoints' && <Endpoints />}
-    </div>
+    </AdminShell>
   );
 }
