@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Showcase } from './Showcase';
@@ -89,5 +89,45 @@ describe('Showcase', () => {
     );
     renderIt();
     expect(await screen.findByText(/not enabled/i)).toBeTruthy();
+  });
+
+  it('says what the product does and how, in four steps', async () => {
+    renderIt();
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Every event in. Every delivery out. Every attempt on record.',
+      }),
+    ).toBeTruthy();
+    for (const step of [
+      'A source gets an event',
+      'Saved before it is sent',
+      'Signed, retried, never lost',
+      'Every attempt on record',
+    ])
+      expect(screen.getByText(step)).toBeTruthy();
+  });
+
+  it('shows the live indicator and a way to the admin page', async () => {
+    renderIt();
+    expect(await screen.findByText('Live, every 3 s')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('#/admin');
+  });
+
+  it('breaks deliveries down by status, every status listed', async () => {
+    renderIt();
+    await screen.findByText('1,234');
+    const box = within(screen.getByRole('region', { name: 'Deliveries by status' }));
+    expect(box.getByText('succeeded').nextSibling?.textContent).toBe('9');
+    expect(box.getByText('failed').nextSibling?.textContent).toBe('1');
+    expect(box.getByText('pending').nextSibling?.textContent).toBe('2');
+    expect(box.getByText('cancelled').nextSibling?.textContent).toBe('0');
+  });
+
+  it('names the status of each delivery in the feed', async () => {
+    renderIt();
+    const feed = within(await screen.findByRole('list', { name: 'Recent events' }));
+    expect(feed.getByText('analytics')).toBeTruthy();
+    expect(feed.getByText('succeeded')).toBeTruthy();
   });
 });

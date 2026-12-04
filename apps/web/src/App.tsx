@@ -37,30 +37,57 @@ export function App() {
 
   if (key === '') {
     return (
-      <div className="wrap login">
-        <div className="card item">
+      <div className="login-split">
+        <section className="login-brand">
           <div className="brand">
-            <Logo size={40} />
-            <h1>Webhook Lab</h1>
+            <Logo size={36} />
+            <span className="brand-name">Webhook Lab</span>
           </div>
-          <p className="muted">
-            Paste an API key. <code>pnpm seed</code> prints one.
-          </p>
-          <form
-            className="row-flex"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const v = new FormData(e.currentTarget).get('key');
-              if (typeof v === 'string' && v.trim() !== '') {
-                setKey(v.trim());
-                setKeyState(v.trim());
-              }
-            }}
-          >
-            <input name="key" placeholder="whk_..." className="grow" autoFocus />
-            <button className="btn primary">Continue</button>
-          </form>
-        </div>
+          <div className="login-pitch">
+            <h2>See every event and every attempt.</h2>
+            <ul className="ticks">
+              <li>Inspect payloads, headers and the response to each attempt</li>
+              <li>Replay a delivery without touching the sender</li>
+              <li>Manage sources, endpoints and signing secrets</li>
+            </ul>
+          </div>
+        </section>
+        <section className="login-form">
+          <div className="login-box">
+            <div>
+              <h1>Sign in</h1>
+              <p className="muted">Paste an API key to open the dashboard.</p>
+            </div>
+            <form
+              className="login-fields"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const v = new FormData(e.currentTarget).get('key');
+                if (typeof v === 'string' && v.trim() !== '') {
+                  setKey(v.trim());
+                  setKeyState(v.trim());
+                }
+              }}
+            >
+              <label htmlFor="api-key" className="label">
+                API key
+              </label>
+              <input id="api-key" name="key" placeholder="whk_..." autoFocus />
+              <span className="muted hint">
+                Kept in this browser tab only. Closing the tab signs you out.
+              </span>
+              <button className="btn primary wide">Continue</button>
+            </form>
+            <div className="card item">
+              <strong>Need a key?</strong>
+              <p className="muted hint">
+                Locally, <code>pnpm seed</code> prints one. On a server, create one with the
+                create-key script (see docs/deploy.md). Keys are shown once and stored hashed.
+              </p>
+            </div>
+            <a href="#/showcase">← View the public showcase</a>
+          </div>
+        </section>
       </div>
     );
   }
