@@ -27,6 +27,10 @@ const schema = z
     RETRY_AFTER_MAX_MS: z.coerce.number().int().positive().default(3_600_000),
     RETENTION_DAYS: z.coerce.number().int().positive().default(30),
     ALLOW_PRIVATE_DESTINATIONS: bool.default(false),
+    /** Set behind a reverse proxy so `req.ip` is the client, not the proxy. */
+    TRUST_PROXY: bool.default(false),
+    /** Directory of the built dashboard; the API serves it when set. */
+    WEB_DIST_DIR: z.string().min(1).optional(),
     /** Comma-separated source ids whose aggregate stats the unauthenticated /public routes show. */
     PUBLIC_SOURCE_IDS: z
       .string()
