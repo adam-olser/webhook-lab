@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
     "@webhook-lab/core": "workspace:*",
     "@webhook-lab/db": "workspace:*",
     "bullmq": "^6.7.10",

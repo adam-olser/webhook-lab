@@ -27,6 +27,15 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, PUBLIC_SOURCE_IDS: 'not-a-uuid' })).toThrow();
   });
 
+  it('reads TRUST_PROXY (default off) and WEB_DIST_DIR (default unset)', () => {
+    const c = loadConfig(base);
+    expect(c.TRUST_PROXY).toBe(false);
+    expect(c.WEB_DIST_DIR).toBeUndefined();
+    const on = loadConfig({ ...base, TRUST_PROXY: 'true', WEB_DIST_DIR: '/app/apps/web/dist' });
+    expect(on.TRUST_PROXY).toBe(true);
+    expect(on.WEB_DIST_DIR).toBe('/app/apps/web/dist');
+  });
+
   it('rejects an encryption key that is not 32 bytes', () => {
     expect(() => loadConfig({ ...base, ENCRYPTION_KEY: 'c2hvcnQ=' })).toThrow();
   });

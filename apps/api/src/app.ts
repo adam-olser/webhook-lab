@@ -27,6 +27,7 @@ import { apiKeyRoutes } from './routes/api-keys';
 import { inspectionRoutes } from './routes/inspection';
 import { managementRoutes } from './routes/management';
 import { publicRoutes } from './routes/public';
+import { registerWeb } from './web';
 
 /** Allowlist only: signature headers and credentials are never stored (rules §3.19). */
 const STORED_HEADERS = [
@@ -53,6 +54,8 @@ export interface AppDeps {
   readonly limits?: { ingest: number; management: number; public?: number };
   /** Sources shown by the unauthenticated /public routes. Empty (default) disables them. */
   readonly publicSourceIds?: readonly SourceId[];
+  /** Built dashboard directory, served at / (hashed assets immutable, index.html revalidated). */
+  readonly webRoot?: string;
   readonly config: Pick<
     Config,
     | 'LOG_LEVEL'
@@ -87,6 +90,7 @@ export function buildApp({
   metrics = createApiMetrics(),
   limits = { ingest: 600, management: 300 },
   publicSourceIds = [],
+  webRoot,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: {
@@ -104,6 +108,8 @@ export function buildApp({
     global: false,
     errorResponseBuilder: () => ({ statusCode: 429, code: 'RATE_LIMITED' }),
   });
+
+  if (webRoot !== undefined) registerWeb(app, webRoot);
 
   app.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, body, done) => {
     done(null, body);
