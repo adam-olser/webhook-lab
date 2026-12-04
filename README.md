@@ -123,4 +123,4 @@ Free single-VM setup (Google Cloud e2-micro or Oracle Always Free, Caddy, compos
 
 ## Status
 
-Phases A to 8 are done, plus the operational half of 9 and the hardening items in [docs/learning-log.md](docs/learning-log.md). The deploy pipeline (images to GHCR, SSH deploy with a smoke test and rollback, backups) is built and tested locally but has not run against a real server yet; [docs/deploy.md](docs/deploy.md) is the path to that first deploy.
+Phases A to 8 are done, plus the operational half of 9 and the hardening items in [docs/learning-log.md](docs/learning-log.md). The deploy pipeline (images to GHCR, SSH deploy with a smoke test and rollback, backups) has run for real on a Google Cloud e2-micro (first deploy, smoke test and a signed delivery to an outside receiver verified); backups are set up from [docs/deploy.md](docs/deploy.md) and have not run against R2 yet.

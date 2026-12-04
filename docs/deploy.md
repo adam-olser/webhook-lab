@@ -81,9 +81,9 @@ Set `DOMAIN`, `IMAGE_PREFIX=ghcr.io/adam-olser/webhook-lab` and leave `TAG=lates
 ### 4. GitHub
 
 1. **Images.** Every push to `main` that passes CI publishes them (the `publish` job needs no setup), so they exist before the server does. The repository is private, so the packages are private: for each of `webhook-lab-api` and `webhook-lab-worker` open Package settings and change visibility to public (the images contain no secrets). Otherwise run `docker login ghcr.io` on the VM with a read-only token.
-2. **Deploy key.** `ssh-keygen -t ed25519 -f deploy_key -N ''`; append `deploy_key.pub` to `~/.ssh/authorized_keys` on the VM.
+2. **Deploy key.** `ssh-keygen -t ed25519 -f ~/.ssh/webhook-lab-deploy -N '' -C <linux-user>`; append the `.pub` line to `~/.ssh/authorized_keys` on the VM. On Google Cloud add it under Compute Engine, Metadata, SSH keys instead: Google creates the Linux user named in the key's **comment**, so a comment such as `webhook-lab-deploy` makes a new user without Docker access. End the line with your own username, and test with `ssh -i ~/.ssh/webhook-lab-deploy <user>@<host> docker ps`.
 3. **Host key.** `ssh-keyscan -t ed25519 <host>` gives the line for `DEPLOY_KNOWN_HOSTS`. Compare its fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run on the VM, so you pin the real key.
-4. **Environment** `production` (Settings, Environments), secrets: `DEPLOY_HOST`, `DEPLOY_USER` (`ubuntu`), `DEPLOY_SSH_KEY` (contents of `deploy_key`), `DEPLOY_KNOWN_HOSTS`. Optionally add yourself as a required reviewer.
+4. **Environment** `production` (Settings, Environments), secrets: `DEPLOY_HOST`, `DEPLOY_USER` (`ubuntu` on Oracle, your own user on Google Cloud), `DEPLOY_SSH_KEY` (contents of the private key file), `DEPLOY_KNOWN_HOSTS`. Optionally add yourself as a required reviewer.
 5. **Repository variables:** `PUBLIC_URL` (`https://<name>.duckdns.org`), `DEPLOY_PLATFORMS=linux/amd64` on Google Cloud, and finally `DEPLOY_ENABLED=true`. If the images were already published as arm64, merge any change to `main` (or run the *deploy* workflow with an empty `tag`) after setting it so amd64 images exist before the first deploy.
 6. Run the **deploy** workflow from the Actions tab (leave `tag` empty). It copies the compose file, Caddyfile and scripts, runs migrations, starts the stack, and smoke tests the public URL.
 

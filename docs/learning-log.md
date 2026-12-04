@@ -65,7 +65,7 @@ Rate limiting: `@fastify/rate-limit` per ingest key and per API key. The routes 
 
 ## Not done
 
-- A first real deploy: the pipeline is built and tested against a local registry, but the Oracle VM, DNS, R2 and the SSH step have not run for real.
+- Backups against real R2 credentials and a restore on a spare machine. The first real deploy is done (Google Cloud e2-micro, DuckDNS, Caddy certificate, SSH deploy and smoke test).
 - Branch protection on `main`.
 - Playwright smoke test for the dashboard (component tests exist).
 - squawk migration lint (needs the binary), and Stryker (optional, nightly).
