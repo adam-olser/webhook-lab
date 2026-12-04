@@ -117,6 +117,10 @@ The dashboard app uses these for its public page: visitors without an API key la
 
 What is never returned: payloads, headers, ingest keys, signing secrets, target URLs, error text, or anything from a source that is not listed. The queries are scoped to the explicit id list (not to a user) and live in `packages/db/src/sql/public.ts`; an integration test seeds secrets and a private source and fails if any of them appears in a response. Endpoint names, source names and event types are public, so do not put anything sensitive in them. Event types come from the sender, so they are cut to 64 characters.
 
+## Deploying
+
+Free single-VM setup (Oracle Always Free, Caddy, compose, GHCR images, encrypted off-site backups): [docs/deploy.md](docs/deploy.md). Pushes to `main` build and publish arm64 images; the deploy job is off until the server exists (`DEPLOY_ENABLED=true`).
+
 ## Status
 
-Phases A to 8 are done, plus the operational half of 9 and the hardening items in [docs/learning-log.md](docs/learning-log.md). Not built: a deploy target, the post-deploy smoke test and pushing images to GHCR (they need a GitHub repository and a hosting choice). The GitHub workflows in `.github/` have never run.
+Phases A to 8 are done, plus the operational half of 9 and the hardening items in [docs/learning-log.md](docs/learning-log.md). The deploy pipeline (images to GHCR, SSH deploy with a smoke test and rollback, backups) is built and tested locally but has not run against a real server yet; [docs/deploy.md](docs/deploy.md) is the path to that first deploy.

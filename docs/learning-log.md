@@ -65,8 +65,18 @@ Rate limiting: `@fastify/rate-limit` per ingest key and per API key. The routes 
 
 ## Not done
 
-- Phase 9: a deploy target, the GitHub Environment and the post-deploy smoke test, pushing images to GHCR. These need a GitHub repository and a hosting choice.
-- The CI workflows, branch protection and Dependabot config exist in `.github/` but have never run: there is no remote.
+- A first real deploy: the pipeline is built and tested against a local registry, but the Oracle VM, DNS, R2 and the SSH step have not run for real.
+- Branch protection on `main`.
 - Playwright smoke test for the dashboard (component tests exist).
 - squawk migration lint (needs the binary), and Stryker (optional, nightly).
 - `ENCRYPTION_KEY_VERSION` is validated but not used: there is one key version, `v1`, and no rotation procedure yet.
+
+## Shipping it (free single VM)
+
+The deploy path was tested locally before any server existed: a throwaway registry, the production compose stack behind Caddy, a deliberately broken image to prove the rollback. What that and CI found:
+
+- **`TRUST_PROXY` mattered twice.** Behind a proxy every client shares the proxy's address, which would put the whole public page in one rate-limit bucket. Fixing it exposed that the management limit keyed on the `Authorization` header, so a client could get a fresh bucket per guess; both limiters now key on the client address, and a test sends 305 requests with spoofed `x-forwarded-for`.
+- **`docker compose up --wait` copes with a one-off service** that exits 0 (the migration), so the deploy script needs no polling of its own.
+- **shellcheck found a race in my smoke test:** `curl | grep -q` under `pipefail` fails when `grep` exits early.
+- **The backup test had a race too:** the Postgres image runs a temporary server while initialising, and `pg_isready` passes on it. The test waits for the second "ready to accept connections" in the log. A backup test that passes locally by timing luck is worse than none.
+- **CI that only a pull request exercises** (gitleaks needs `pull-requests: read`, dependency review needs Advanced Security) had never run before the first PR.
