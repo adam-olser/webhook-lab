@@ -1,6 +1,6 @@
 # 15. Dashboard login with GitHub and session cookies
 
-Status: proposed
+Status: accepted
 
 ## Context
 
@@ -138,6 +138,7 @@ New table `sessions`:
 | `last_seen_at` | timestamptz | updated at most once a minute, not on every request                    |
 | `expires_at`   | timestamptz | absolute limit, 30 days                                                |
 | `revoked_at`   | timestamptz | set on logout                                                          |
+| `device_label` | text null | A coarse label such as "Safari on macOS", derived from the `User-Agent` at login and capped at 60 characters. The raw `User-Agent` and the IP address are never stored. |
 
 - **Lifetime:** valid while `now < expires_at` (30 days absolute) and `now - last_seen_at < 7 days` (idle). Both numbers are constants, easy to change.
 - **Lookup:** by `token_hash` with a unique index; one indexed query per authenticated request.
@@ -253,7 +254,7 @@ Rollback at any step is configuration only: unset the GitHub variables (or set `
 
 Written first, per the project's TDD rule.
 
-- **Unit and property (pure, in `core`):** the `__Host-` cookie attribute set; the PKCE verifier and challenge (against the RFC 7636 test vector); session token generation (randomness injected as a port, rules 2); hashing; the idle and absolute expiry decision with an injected clock; the `Origin` and CSRF header check; allowlist decision.
+- **Unit and property (pure, in `core`):** the `__Host-` cookie attribute set; the PKCE verifier and challenge (against the RFC 7636 test vector); the device label for common browsers and operating systems, the "Unknown device" fallback, and the length cap; session token generation (randomness injected as a port, rules 2); hashing; the idle and absolute expiry decision with an injected clock; the `Origin` and CSRF header check; allowlist decision.
 - **SQL (Testcontainers, never mocked):** create, look up, touch (at most once a minute), expire (idle and absolute), revoke, retention delete; the unique `(provider, subject)`; lookup of an identity to its user; linking refuses an unknown user and an identity already linked elsewhere.
 - **Routes (real app, fake `GithubPort`):** login redirect carries `state` and sets the state cookie; callback success sets the session cookie with the right attributes; wrong, missing and replayed `state`; an id with no linked identity is refused with no session and no detail leaked, and no user or link row is ever created by a login; an error from GitHub; cookie auth works on the existing management routes; Bearer still works and wins when both are sent; cross-origin and missing-`Origin` unsafe requests are refused with a cookie; the same requests succeed with a Bearer key; logout revokes and clears; an expired or revoked session is `401`; `auth/config` reflects the configuration; the app with no `GITHUB_*` set behaves as today; logs and responses contain no token, code, state or cookie value.
 - **Web (component):** the sign-in screen for each combination of `github` and `keyLogin`; the session probe on load; sign out calls logout; unsafe requests carry the CSRF header; a `401` mid-session returns to sign-in.
@@ -265,7 +266,7 @@ Each PR stays under the project's roughly 400 line target and ships dark.
 
 1. **ADR** (this document) and, when accepted, the README index entry.
 2. **Schema:** `sessions` and `user_identities`, their SQL functions and integration tests.
-3. **Sessions in the authenticator:** core helpers, cookie auth, CSRF guard, `auth/session`, `auth/logout`, `auth/config`, redact list. Testable without GitHub.
+3. **Sessions in the authenticator:** core helpers (including the device label), cookie auth, CSRF guard, `auth/session`, `auth/logout`, `auth/config`, redact list. Testable without GitHub.
 4. **GitHub login:** `GithubPort`, the two routes, configuration, metrics, the rule 16 amendment and lint override.
 5. **Dashboard:** sign-in screen, session probe, sign out, CSRF header, and the API keys page.
 6. **Security headers:** CSP and friends in Caddy and the API's static responses; a test that the HTML carries them.
@@ -294,13 +295,13 @@ Separate from this ADR, and not dependent on it: static, crawler-readable HTML a
 1. **PKCE:** yes, with `S256`. Verified against GitHub's changelog entry of 14 July 2025 ("PKCE support for OAuth and GitHub App authentication"): supported on github.com for OAuth apps, `S256` only, recommended and not required. GitHub Enterprise Server documentation says it is not supported there, which does not apply to this deployment.
 2. **Cookies:** use `@fastify/cookie`.
 3. **Session lifetimes:** 7 days idle and 30 days absolute, as proposed.
+4. **What to record per session:** a coarse device label only (for example "Safari on macOS"), derived on the server from the `User-Agent` at login by a small pure function in `core` with a fallback of "Unknown device". No IP address and no raw `User-Agent`. The list exists so the operator can tell their own devices from an unknown one and revoke it; a label does that, while an IP is the most personal field and the least reliable. Revisit if more than one person ever signs in.
 
 Also confirmed while researching, and reflected above: new OAuth apps default to expiring user tokens (8 hours, refresh 6 months), which is irrelevant because the token is used once and dropped; apps can register up to ten redirect URIs and GitHub made wildcard matching a visible, per-URI setting that should be disabled. A changelog entry about deprecating redirect-URI fragments could not be read in full; this design does not put a fragment in `redirect_uri` (the `/#/admin` fragment is our own redirect after login, not GitHub's), so it should not apply.
 
 ## Open questions
 
-1. **What to record per session for the sessions list.** Recommendation: a coarse device label (for example "Safari on macOS") derived on the server from the `User-Agent` at login, and nothing else. No IP address, no raw `User-Agent`. Reasoning: the only job of this column is to let the operator tell "my laptop" from "an unknown device" in a list, and to revoke the unknown one. A label does that. An IP is the most personal field, changes constantly on mobile and home networks, and its location guess is unreliable, so it would add privacy cost for little security value in a one-operator system. The alternatives were: nothing (the list shows only created and last-seen times), the raw `User-Agent` (a fingerprinting surface and awkward to read), or `User-Agent` and IP (most detail, most personal data). Revisit if more than one person ever signs in.
-2. Whether a signed-in operator should be able to link another GitHub account from the dashboard (needs the OAuth state bound to that session). Default: not in this decision; the CLI covers it.
+1. Whether a signed-in operator should be able to link another GitHub account from the dashboard (needs the OAuth state bound to that session). Default: not in this decision; the CLI covers it.
 
 ## Out of scope
 
