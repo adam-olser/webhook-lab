@@ -43,6 +43,47 @@ export const apiKeys = pgTable('api_keys', {
   createdAt: createdAt(),
 });
 
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** SHA-256 of the cookie token. The token itself is never stored. */
+    tokenHash: text('token_hash').notNull().unique(),
+    /** A coarse label such as "Safari on macOS". Never the raw User-Agent, never an address. */
+    deviceLabel: text('device_label'),
+    createdAt: createdAt(),
+    lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+    expiresAt: ts('expires_at').notNull(),
+    revokedAt: ts('revoked_at'),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
+);
+
+/** Which user a provider account signs in as. Created by an operator, never by a login. */
+export const userIdentities = pgTable(
+  'user_identities',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    provider: text().notNull(),
+    /** The provider's immutable id (GitHub's numeric id). */
+    subject: text().notNull(),
+    /** The login name at link time, for humans only. Never used to authorise anything. */
+    label: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('user_identities_provider_subject_uq').on(t.provider, t.subject),
+    index('user_identities_user_idx').on(t.userId),
+    check('user_identities_provider_valid', sql`${t.provider} IN ('github')`),
+  ],
+);
+
 export const sources = pgTable('sources', {
   id: id(),
   userId: uuid('user_id')

@@ -7,6 +7,8 @@ export * from './sql/management';
 export * from './sql/inspection';
 export * from './sql/outbox';
 export * from './sql/api-keys';
+export * from './sql/sessions';
+export * from './sql/identities';
 export * from './sql/public';
 export { encodeCursor, decodeCursor, type Page } from './sql/page';
 export { pingDatabase, type Queryable } from './sql/query';
