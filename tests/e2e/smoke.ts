@@ -25,7 +25,8 @@ const key = /whk_\S+/.exec(
       'api',
       'sh',
       '-c',
-      './node_modules/.bin/tsx src/scripts/create-api-key.ts smoke@example.com',
+      // A fresh database has no user yet, so the smoke test asks for one to be created.
+      './node_modules/.bin/tsx src/scripts/create-api-key.ts smoke@example.com --new-user',
     ],
     { encoding: 'utf8' },
   ),
