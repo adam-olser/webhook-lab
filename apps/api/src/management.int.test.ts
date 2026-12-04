@@ -179,6 +179,18 @@ describe('sources and endpoints', () => {
   });
 });
 
+describe('subscription ids', () => {
+  it.each([
+    ['empty ids', '/sources//subscriptions/'],
+    ['one empty id', '/sources//subscriptions/00000000-0000-4000-8000-000000000000'],
+    ['not uuids', '/sources/abc/subscriptions/def'],
+  ])('rejects %s with 400 and creates nothing', async (_n, url) => {
+    const res = await call('PUT', url, {});
+    expect(res.statusCode).toBe(400);
+    expect((await pool.query('SELECT 1 FROM subscriptions')).rowCount).toBe(0);
+  });
+});
+
 describe('pagination, inspection and replay', () => {
   it('pages with an opaque cursor, newest first, without gaps or repeats', async () => {
     for (let n = 0; n < 5; n++) await create('/sources', { name: `s${String(n)}` });
