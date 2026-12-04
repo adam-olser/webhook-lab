@@ -1,0 +1,107 @@
+name: deploy
+
+# After CI passes on main: build arm64 images, push them to GHCR, then (once DEPLOY_ENABLED=true) ship
+# them to the server and smoke test the public URL. To roll back to an older commit, run this workflow
+# by hand with that commit's sha as `tag`.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Commit sha to deploy without building (rollback). Empty = build and deploy main.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  publish:
+    # Only for a successful push to main (never a fork PR whose branch happens to be called main).
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && inputs.tag == '' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: '${{ env.SHA }}' }
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image prefix
+        run: echo "PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ vars.DEPLOY_PLATFORMS || 'linux/arm64' }}
+          build-args: APP=api
+          tags: ${{ env.PREFIX }}-api:${{ env.SHA }},${{ env.PREFIX }}-api:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+          push: true
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ vars.DEPLOY_PLATFORMS || 'linux/arm64' }}
+          build-args: |
+            APP=worker
+            ENTRY=worker
+          tags: ${{ env.PREFIX }}-worker:${{ env.SHA }},${{ env.PREFIX }}-worker:latest
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+          push: true
+
+  deploy:
+    needs: publish
+    # Off until the server exists: set the repository variable DEPLOY_ENABLED=true.
+    if: ${{ !cancelled() && vars.DEPLOY_ENABLED == 'true' && contains(fromJSON('["success","skipped"]'), needs.publish.result) }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { ref: '${{ env.SHA }}' }
+      - name: ssh setup
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          TAG: ${{ inputs.tag || env.SHA }}
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes"
+          scp -i "$HOME/.ssh/deploy_key" -o StrictHostKeyChecking=yes \
+            deploy/compose.prod.yml deploy/Caddyfile "$TARGET:/opt/webhook-lab/"
+          $SSH "$TARGET" "TAG=$TAG bash -s" < deploy/deploy.sh
+      - name: Smoke test
+        id: smoke
+        run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}"
+      - name: Roll back
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: ssh -i "$HOME/.ssh/deploy_key" -o StrictHostKeyChecking=yes "$TARGET" 'bash -s rollback' < deploy/deploy.sh
