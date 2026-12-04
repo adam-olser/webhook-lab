@@ -58,7 +58,7 @@ Add a browser login with **GitHub OAuth (authorization-code flow)** that ends in
 
 In one sentence each:
 
-1. **Who may sign in** is decided by an allowlist of one immutable GitHub numeric id in server configuration, mapped to one existing user (by email), so existing sources and events stay owned by that user.
+1. **Who may sign in** is decided by rows in a `user_identities` table that bind an immutable GitHub numeric id to an existing `user_id`. A row is created deliberately, by someone with server access, never by a login. A login never creates a user.
 2. **What the browser holds** is an opaque random session token in a `__Host-` cookie. Page scripts cannot read it. The server stores only its hash.
 3. **What GitHub is used for** is proving who you are once. The GitHub access token is used for one `GET /user` call and discarded; it is never stored.
 4. **What is not changed**: ingest, the public routes, API-key authentication, the worker, and delivery.
@@ -68,14 +68,12 @@ In one sentence each:
 ### Identity and authorization
 
 - Authentication produces a `userId`, exactly as `createAuthenticator` does today. Authorization stays "a user sees only rows with their `user_id`" and is untouched.
-- The allowlist key is GitHub's **numeric account id**, not the login name. Logins can be renamed and later claimed by someone else; the numeric id cannot.
+- The identity key is GitHub's **numeric account id**, not the login name. Logins can be renamed and later claimed by someone else; the numeric id cannot. It is stored as an opaque `subject` string.
 - New configuration (all optional; absent means the feature is off):
   - `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`: the OAuth app. The secret is a `Secret` type (rules T3), never logged.
-  - `ADMIN_GITHUB_ID`: the one allowed numeric id.
-  - `ADMIN_EMAIL`: the user the login maps to. On the first successful login the user row is found or created by this email and linked to the GitHub id.
   - `PUBLIC_URL`: the site origin, used to build the callback URL and to check `Origin`.
   - `ALLOW_KEY_LOGIN` (default `true`): whether the dashboard still offers "paste an API key". Set to `false` in production once GitHub login works.
-- All of the above are read in `core/shared/config` only (rules 17) and validated together: the GitHub variables are all-or-none, and `ADMIN_*` is required when the client id is set.
+- All of the above are read in `core/shared/config` only (rules 17) and validated together: `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are all-or-none, and `PUBLIC_URL` is required when they are set. There is deliberately **no** admin email or admin GitHub id in configuration: who may sign in lives in the database, next to the user it belongs to.
 
 ### Login flow
 
@@ -90,8 +88,8 @@ Browser                         API                                GitHub
   |------------------------------>| check state == cookie, single use
   |                               | POST github.com/login/oauth/access_token (code)  --->
   |                               | GET  api.github.com/user (token)                 --->
-  |                               | id == ADMIN_GITHUB_ID ? else 403, log result only
-  |                               | find/create user by ADMIN_EMAIL, link github_id
+  |                               | look up identity (github, id) -> user_id; none? 403, log result only
+  |                               | (a login never creates a user or a link)
   |                               | create session, set __Host-session cookie
   |<---- 302 to /#/admin
 ```
@@ -101,6 +99,31 @@ Browser                         API                                GitHub
 - A new session is created on every login (no session fixation). Any previous session cookie is replaced.
 - The redirect target after login is fixed (`/#/admin`), never taken from a query parameter, so there is no open redirect.
 - Failure of any step answers a generic error page and logs only the result and reason code (`state_mismatch`, `not_allowed`, `github_error`), never the code, state, token, login name or id.
+
+### Identities
+
+An identity is the answer to "which user is this GitHub account?", kept in the database as a first-class, auditable row instead of an environment variable.
+
+| Column       | Type        | Notes                                                                                  |
+| ------------ | ----------- | -------------------------------------------------------------------------------------- |
+| `id`         | uuid (v7)   | primary key                                                                            |
+| `user_id`    | uuid        | references `users`; the user whose data the login opens                                |
+| `provider`   | text        | `'github'`, enforced with a CHECK (text plus CHECK, as in ADR 10)                      |
+| `subject`    | text        | the provider's immutable id (GitHub's numeric id)                                      |
+| `label`      | text null   | the login name at link time, for humans only. It is never used to authorise anything.  |
+| `created_at` | timestamptz |                                                                                        |
+
+`UNIQUE (provider, subject)` means one GitHub account maps to at most one user.
+
+**Why bound to `user_id` and not to a configured email**
+
+- **One source of truth.** A configured email can disagree with the database, and an email can be mistyped. The link names the user by id.
+- **No account creation at login.** With "find or create by email", a typo silently makes a second, empty user, which is the same trap `create-key` has today. Here a login can only open a user that already exists.
+- **Immutable on both sides.** A user id and a GitHub numeric id do not change; an email and a login name do.
+- **Auditable and reversible.** Unlinking is deleting a row. Backups and restores carry the links with them.
+- **Ready for more than one identity** (a second GitHub account, later a passkey) without a schema change, even though the first rollout links one.
+
+**Linking is an explicit operator action**, done once on the server with `link-github.sh <email-or-user-id> <github-id>`. It resolves the email to a user id **at link time**, fails if no such user exists, never creates one, and refuses an identity that is already linked elsewhere. The numeric id comes from GitHub's public API (`https://api.github.com/users/<login>`, field `id`). A later enhancement could let a signed-in operator link another account from the dashboard; it is not part of this decision because it needs the OAuth state bound to the signed-in user.
 
 ### Sessions
 
@@ -119,7 +142,7 @@ New table `sessions`:
 - **Lifetime:** valid while `now < expires_at` (30 days absolute) and `now - last_seen_at < 7 days` (idle). Both numbers are constants, easy to change.
 - **Lookup:** by `token_hash` with a unique index; one indexed query per authenticated request.
 - **Cleanup:** the worker's retention job (`apps/worker/src/retention.ts`) also deletes sessions past `expires_at`, or revoked for more than a day.
-- `users` gains a nullable unique `github_id bigint`. Both changes are additive (expand only) and the migration is generated by drizzle-kit and reviewed (rules 10).
+- A new table `user_identities` (below). `users` itself does not change. The migration is additive (expand only), generated by drizzle-kit and reviewed (rules 10).
 - Every state change that matters (create, revoke) is a single guarded statement, as elsewhere in this codebase. There is no read-then-write.
 
 ### Cookies
@@ -178,11 +201,12 @@ GitHub login is optional. With no `GITHUB_*` configuration, `auth/config` says `
 | Situation                                  | Recovery                                                                                                          |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | GitHub is down, or you lost GitHub access  | SSH to the VM, set `ALLOW_KEY_LOGIN=true` (or create a key with the helper), restart the api. API keys still work for `curl` throughout. |
+| You want a different GitHub account     | SSH to the VM, delete the old identity row and run `link-github.sh` with the new id. Existing sessions of the old identity stay valid until revoked, so revoke them too. |
 | A session cookie leaks (stolen laptop)     | Sign out everywhere from the keys page, or `UPDATE sessions SET revoked_at = now()` on the server.                |
 | The GitHub client secret leaks             | Regenerate it in GitHub, update `.env`, restart. Existing sessions are unaffected (they do not depend on it).     |
-| Wrong person gets in                       | Not possible by design: only `ADMIN_GITHUB_ID` passes the allowlist, checked on every callback.                   |
+| Wrong person gets in                       | Not possible by design: sign-in needs a linked identity, and linking needs server access. Checked on every callback.            |
 
-A one-command helper on the VM (`create-key.sh`) replaces the long compose line and defaults the email to `ADMIN_EMAIL`, removing the empty-user mistake.
+A one-command helper on the VM (`create-key.sh`) replaces the long compose line. It takes the user explicitly and **refuses to create a new user** unless `--new-user` is passed, removing the empty-user mistake. `link-github.sh <email-or-user-id> <github-id>` creates the identity link described above.
 
 ### Security headers
 
@@ -200,7 +224,7 @@ A counter `auth_logins_total{result}` (`ok`, `state_mismatch`, `not_allowed`, `g
 
 | Threat                                                  | Mitigation                                                                                              | Residual risk                                        |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| A stranger signs in                                     | Allowlist of one numeric GitHub id, checked server-side on every callback.                              | GitHub account takeover; GitHub's 2FA is the control |
+| A stranger signs in                                     | Only an identity an operator has explicitly linked to a user can sign in, checked server-side on every callback.                        | GitHub account takeover; GitHub's 2FA is the control |
 | Login CSRF (attacker signs you in as them)              | `state` bound to a short-lived httpOnly cookie, single use, constant-time compare.                       | none known                                           |
 | Cross-site request forging a change                     | `SameSite=Lax`, `Origin` check, required custom header.                                                 | none known                                           |
 | Session theft by page script (XSS)                      | httpOnly cookie, CSP, no raw HTML rendering.                                                            | injected script can still act as the user while it runs |
@@ -217,19 +241,21 @@ A counter `auth_logins_total{result}` (`ok`, `state_mismatch`, `not_allowed`, `g
 ## Rollout and rollback
 
 1. Ship the schema (expand only) and the code with the new configuration **absent**. Behaviour is unchanged; this is verified by a test that runs the existing suites with no `GITHUB_*` variables.
-2. Create the GitHub OAuth app (Settings, Developer settings, OAuth Apps) with the callback `https://<host>/api/v1/auth/github/callback`, then add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ADMIN_GITHUB_ID`, `ADMIN_EMAIL` and `PUBLIC_URL` to the VM's `.env` and restart the api.
-3. Sign in with GitHub in a private window. Confirm sources and events are present (same user).
-4. Only then set `ALLOW_KEY_LOGIN=false`. Keep a terminal open to the VM until a second sign-in from a fresh browser works.
+2. Create the GitHub OAuth app (Settings, Developer settings, OAuth Apps) with the callback `https://<host>/api/v1/auth/github/callback`, then add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL` to the VM's `.env` and restart the api. Nobody can sign in yet: no identity is linked.
+3. Link your GitHub account to your existing user on the VM: `./link-github.sh <your-email> <github-numeric-id>`. It fails loudly if that user does not exist.
+4. Sign in with GitHub in a private window. Confirm sources and events are present (same user).
+5. Only then set `ALLOW_KEY_LOGIN=false`. Keep a terminal open to the VM until a second sign-in from a fresh browser works.
+5. Only then set `ALLOW_KEY_LOGIN=false`. Keep a terminal open to the VM until a second sign-in from a fresh browser works.
 
-Rollback at any step is configuration only: unset the GitHub variables (or set `ALLOW_KEY_LOGIN=true`). The new table and column are additive and harmless when unused. Dropping them is a later, separate contract migration (rules 10).
+Rollback at any step is configuration only: unset the GitHub variables (or set `ALLOW_KEY_LOGIN=true`). The new tables are additive and harmless when unused. Dropping them is a later, separate contract migration (rules 10).
 
 ## Testing
 
 Written first, per the project's TDD rule.
 
 - **Unit and property (pure, in `core`):** cookie parse and serialise round-trip; the `__Host-` attribute set; session token generation (randomness injected as a port, rules 2); hashing; the idle and absolute expiry decision with an injected clock; the `Origin` and CSRF header check; allowlist decision.
-- **SQL (Testcontainers, never mocked):** create, look up, touch (at most once a minute), expire (idle and absolute), revoke, retention delete; the unique `github_id`; the find-or-create-by-email link.
-- **Routes (real app, fake `GithubPort`):** login redirect carries `state` and sets the state cookie; callback success sets the session cookie with the right attributes; wrong, missing and replayed `state`; a non-allowlisted id is refused with no session and no detail leaked; an error from GitHub; cookie auth works on the existing management routes; Bearer still works and wins when both are sent; cross-origin and missing-`Origin` unsafe requests are refused with a cookie; the same requests succeed with a Bearer key; logout revokes and clears; an expired or revoked session is `401`; `auth/config` reflects the configuration; the app with no `GITHUB_*` set behaves as today; logs and responses contain no token, code, state or cookie value.
+- **SQL (Testcontainers, never mocked):** create, look up, touch (at most once a minute), expire (idle and absolute), revoke, retention delete; the unique `(provider, subject)`; lookup of an identity to its user; linking refuses an unknown user and an identity already linked elsewhere.
+- **Routes (real app, fake `GithubPort`):** login redirect carries `state` and sets the state cookie; callback success sets the session cookie with the right attributes; wrong, missing and replayed `state`; an id with no linked identity is refused with no session and no detail leaked, and no user or link row is ever created by a login; an error from GitHub; cookie auth works on the existing management routes; Bearer still works and wins when both are sent; cross-origin and missing-`Origin` unsafe requests are refused with a cookie; the same requests succeed with a Bearer key; logout revokes and clears; an expired or revoked session is `401`; `auth/config` reflects the configuration; the app with no `GITHUB_*` set behaves as today; logs and responses contain no token, code, state or cookie value.
 - **Web (component):** the sign-in screen for each combination of `github` and `keyLogin`; the session probe on load; sign out calls logout; unsafe requests carry the CSRF header; a `401` mid-session returns to sign-in.
 - **Lint:** an ESLint override allows outbound requests in `apps/api/src/github.ts` only, with a test that it fails elsewhere.
 
@@ -238,12 +264,12 @@ Written first, per the project's TDD rule.
 Each PR stays under the project's roughly 400 line target and ships dark.
 
 1. **ADR** (this document) and, when accepted, the README index entry.
-2. **Schema:** `sessions`, `users.github_id`, SQL functions and their integration tests.
+2. **Schema:** `sessions` and `user_identities`, their SQL functions and integration tests.
 3. **Sessions in the authenticator:** core helpers, cookie auth, CSRF guard, `auth/session`, `auth/logout`, `auth/config`, redact list. Testable without GitHub.
 4. **GitHub login:** `GithubPort`, the two routes, configuration, metrics, the rule 16 amendment and lint override.
 5. **Dashboard:** sign-in screen, session probe, sign out, CSRF header, and the API keys page.
 6. **Security headers:** CSP and friends in Caddy and the API's static responses; a test that the HTML carries them.
-7. **Operations:** `create-key.sh`, the runbook (OAuth app steps, recovery table), and the rollout steps above.
+7. **Operations:** `create-key.sh` (no new user by default), `link-github.sh`, the runbook (OAuth app steps, recovery table), and the rollout steps above.
 
 Separate from this ADR, and not dependent on it: static, crawler-readable HTML and Open Graph tags for the public showcase.
 
@@ -261,7 +287,7 @@ Separate from this ADR, and not dependent on it: static, crawler-readable HTML a
 - **GitHub OAuth app misconfiguration** (callback URL mismatch) is the most likely setup failure. The runbook gives the exact value and the rollout checks it before the key login is turned off.
 - **`SameSite=Lax` plus `__Host-` assumes HTTPS in production.** Caddy provides it; local development uses the key flow.
 - **Session cookie on a shared parent domain** (DuckDNS) is why the `__Host-` prefix is not optional.
-- **Scope creep toward multi-user.** The allowlist is deliberately one id. Adding more users means adding a `Role`, an invitation story and per-user limits, which is a separate decision.
+- **Scope creep toward multi-user.** The model already allows several linked identities and users, but the runbook links exactly one. Adding other people also needs roles, an invitation story and per-user limits, which is a separate decision.
 
 ## Open questions
 
@@ -269,6 +295,7 @@ Separate from this ADR, and not dependent on it: static, crawler-readable HTML a
 2. `@fastify/cookie` or small pure helpers? Default to the plugin unless its audit or size is a problem.
 3. Session lifetimes (7 day idle, 30 day absolute) are a starting point. Shorter is safer, longer is friendlier.
 4. Whether to record a truncated user agent and last IP per session for the keys page. Default: no, to keep personal data to a minimum.
+5. Whether a signed-in operator should be able to link another GitHub account from the dashboard (needs the OAuth state bound to that session). Default: not in this decision; the CLI covers it.
 
 ## Out of scope
 
