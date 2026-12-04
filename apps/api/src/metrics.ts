@@ -9,6 +9,12 @@ export function createApiMetrics() {
     labelNames: ['result'],
     registers: [registry],
   });
+  const logins = new Counter({
+    name: 'webhooklab_auth_logins_total',
+    help: 'Dashboard sign-in attempts by result',
+    labelNames: ['result'],
+    registers: [registry],
+  });
   const duration = new Histogram({
     name: 'webhooklab_http_request_duration_seconds',
     help: 'API request duration',
@@ -16,7 +22,7 @@ export function createApiMetrics() {
     buckets: [0.005, 0.025, 0.1, 0.5, 2],
     registers: [registry],
   });
-  return { registry, ingest, duration };
+  return { registry, ingest, logins, duration };
 }
 export type ApiMetrics = ReturnType<typeof createApiMetrics>;
 

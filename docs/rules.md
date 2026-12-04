@@ -127,7 +127,7 @@ Versioning: no release tooling. Tag `v0.<phase>.0` when a phase is done.
 | 14 | No hard deletes except the retention job. Archive with `archived_at`. | review |
 | 15 | A new index needs a justification: a constraint, or an `EXPLAIN (ANALYZE, BUFFERS)` plan in the PR (mandatory from Phase 7). | review |
 | **Security and logging** | | |
-| 16 | All outbound HTTP goes through the SSRF-safe sender in `apps/worker/src/http`. `undici`, global `fetch`, `node:http`, `node:https` are banned elsewhere (tests excepted). | ESLint `no-restricted-imports`/globals |
+| 16 | All outbound HTTP goes through the SSRF-safe sender in `apps/worker/src/http`. `undici`, global `fetch`, `node:http`, `node:https` are banned elsewhere (tests excepted). One exception: `apps/api/src/github.ts` may call `fetch`, for the dashboard's GitHub sign-in only, to two constant hosts, with no redirects, a timeout, a size cap and every response parsed (ADR 15). | ESLint `no-restricted-imports`/globals |
 | 17 | `process.env` is read only in `core/shared/config` (one Zod schema, parsed once at startup, process exits on failure). | ESLint `no-restricted-properties` |
 | 18 | Secrets use the `Secret` type, are decrypted at the point of use, and compared with `crypto.timingSafeEqual` through one helper. | type tests + review |
 | 19 | One central Pino `redact` list. Never log request or response bodies, `Authorization`, `Cookie` and `Set-Cookie`, signature headers, secrets, session tokens, or the ingest key (redact it in URLs). Header storage is allowlist-only. | route tests (test 13) |

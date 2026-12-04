@@ -1,6 +1,7 @@
 import { loadConfig } from '@webhook-lab/core';
 import pg from 'pg';
 import { buildApp } from './app';
+import { createGithubClient } from './github';
 import { buildMetricsServer, createApiMetrics } from './metrics';
 import { createBullQueue } from './queue';
 
@@ -19,6 +20,17 @@ const app = buildApp({
   ...(config.WEB_DIST_DIR === undefined ? {} : { webRoot: config.WEB_DIST_DIR }),
   trustProxy: config.TRUST_PROXY,
   ...(config.PUBLIC_URL === undefined ? {} : { publicUrl: config.PUBLIC_URL }),
+  ...(config.GITHUB_CLIENT_ID === undefined || config.GITHUB_CLIENT_SECRET === undefined
+    ? {}
+    : {
+        github: {
+          clientId: config.GITHUB_CLIENT_ID,
+          port: createGithubClient({
+            clientId: config.GITHUB_CLIENT_ID,
+            clientSecret: config.GITHUB_CLIENT_SECRET,
+          }),
+        },
+      }),
   login: { github: config.GITHUB_CLIENT_ID !== undefined, keyLogin: config.ALLOW_KEY_LOGIN },
   encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
   apiKeyPepper: config.API_KEY_HASH_SECRET,
