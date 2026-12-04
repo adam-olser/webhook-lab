@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import {
-  AppError,
-  ERROR_CODES,
   decryptSecret,
   extractEventType,
   verifyWebhook,
@@ -17,6 +15,7 @@ import {
   pingDatabase,
   withTx,
 } from '@webhook-lab/db';
+import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type pg from 'pg';
@@ -24,9 +23,11 @@ import { createAuthenticator } from './auth';
 import { createApiMetrics, type ApiMetrics } from './metrics';
 import { buildOpenApi, registerRoutes } from './route';
 import { apiKeyRoutes } from './routes/api-keys';
+import { authConfigRoute, registerLogout, sessionRoutes, type LoginOptions } from './routes/auth';
 import { inspectionRoutes } from './routes/inspection';
 import { managementRoutes } from './routes/management';
 import { publicRoutes } from './routes/public';
+import { errorBody, registerErrorHandler } from './error-handler';
 import { registerWeb } from './web';
 
 /** Allowlist only: signature headers and credentials are never stored (rules §3.19). */
@@ -58,6 +59,12 @@ export interface AppDeps {
   readonly webRoot?: string;
   /** True behind a reverse proxy that sets x-forwarded-for, so req.ip is the real client. */
   readonly trustProxy?: boolean;
+  /** The site's own url. Without it browser session cookies are not accepted at all. */
+  readonly publicUrl?: string;
+  /** What the sign-in screen may offer. Defaults to the paste-a-key login only. */
+  readonly login?: LoginOptions;
+  /** Milliseconds since the epoch. Tests set it; production uses the real clock. */
+  readonly clock?: () => number;
   readonly config: Pick<
     Config,
     | 'LOG_LEVEL'
@@ -80,8 +87,6 @@ function parseJson(body: Buffer): unknown {
   }
 }
 
-const error = (code: string, requestId: string) => ({ error: { code, requestId } });
-
 export function buildApp({
   pool,
   queue,
@@ -94,11 +99,19 @@ export function buildApp({
   publicSourceIds = [],
   webRoot,
   trustProxy = false,
+  publicUrl,
+  login = { github: false, keyLogin: true },
+  clock = Date.now,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
-      redact: ['req.headers.authorization', 'req.headers["webhook-signature"]'],
+      redact: [
+        'req.headers.authorization',
+        'req.headers["webhook-signature"]',
+        'req.headers.cookie',
+        'res.headers["set-cookie"]',
+      ],
       // The ingest key is a capability: the URL is never logged.
       serializers: { req: (r: { method?: string }) => ({ method: r.method ?? 'UNKNOWN' }) },
       ...(logStream ? { stream: logStream } : {}),
@@ -113,6 +126,8 @@ export function buildApp({
     errorResponseBuilder: () => ({ statusCode: 429, code: 'RATE_LIMITED' }),
   });
 
+  void app.register(cookie);
+
   if (webRoot !== undefined) registerWeb(app, webRoot);
 
   app.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, body, done) => {
@@ -122,32 +137,7 @@ export function buildApp({
     done(null, body);
   });
 
-  app.setErrorHandler((err, req, reply) => {
-    if (err instanceof AppError) {
-      const body = {
-        error: {
-          code: err.code,
-          requestId: req.id,
-          ...(err.details === undefined ? {} : { details: err.details }),
-        },
-      };
-      return reply.code(ERROR_CODES[err.code]).send(body);
-    }
-    const status =
-      typeof err === 'object' &&
-      err !== null &&
-      'statusCode' in err &&
-      typeof err.statusCode === 'number'
-        ? err.statusCode
-        : 500;
-    if (status === 429) {
-      return reply.code(429).send(error('RATE_LIMITED', req.id));
-    }
-    if (status === 413) return reply.code(413).send(error('PAYLOAD_TOO_LARGE', req.id));
-    if (status < 500) return reply.code(status).send(error('BAD_REQUEST', req.id));
-    req.log.error({ err }, 'unhandled error');
-    return reply.code(500).send(error('INTERNAL', req.id));
-  });
+  registerErrorHandler(app);
 
   // Routes are added after the rate-limit plugin has loaded, or its per-route config is ignored.
   app.after(() => {
@@ -155,11 +145,20 @@ export function buildApp({
       ...managementRoutes({ pool, encryptionKey, config }),
       ...inspectionRoutes({ pool, queue, config }),
       ...apiKeyRoutes({ pool, pepper: apiKeyPepper }),
+      ...sessionRoutes({ pool, clock }),
     ];
-    registerRoutes(app, routes, createAuthenticator(pool, apiKeyPepper), {
-      max: limits.management,
-      timeWindow: '1 minute',
-    });
+    registerRoutes(
+      app,
+      routes,
+      createAuthenticator(pool, apiKeyPepper, {
+        ...(publicUrl === undefined ? {} : { publicUrl }),
+        clock,
+      }),
+      {
+        max: limits.management,
+        timeWindow: '1 minute',
+      },
+    );
     const publicList = publicSourceIds.length > 0 ? publicRoutes(pool, publicSourceIds) : [];
     registerRoutes(app, publicList, () => Promise.resolve('public'), {
       max: limits.public ?? 120,
@@ -171,7 +170,13 @@ export function buildApp({
       }
       done(null, payload);
     });
-    const openapi = buildOpenApi([...routes, ...publicList]);
+    const authPublic = [authConfigRoute(login)];
+    registerRoutes(app, authPublic, () => Promise.resolve('public'), {
+      max: limits.public ?? 120,
+      timeWindow: '1 minute',
+    });
+    registerLogout(app, { pool, publicUrl });
+    const openapi = buildOpenApi([...routes, ...publicList, ...authPublic]);
     app.get('/api/v1/openapi.json', () => openapi);
 
     app.addHook('onResponse', (req, reply, done) => {
@@ -211,12 +216,12 @@ export function buildApp({
         const contentType = req.headers['content-type'];
         if (contentType && !ALLOWED_CONTENT_TYPES.some((t) => contentType.startsWith(t))) {
           metrics.ingest.inc({ result: 'unsupported_media_type' });
-          return reply.code(415).send(error('UNSUPPORTED_MEDIA_TYPE', req.id));
+          return reply.code(415).send(errorBody('UNSUPPORTED_MEDIA_TYPE', req.id));
         }
         const source = await findSourceByIngestKey(pool, req.params.ingestKey);
         if (!source) {
           metrics.ingest.inc({ result: 'source_not_found' });
-          return reply.code(404).send(error('SOURCE_NOT_FOUND', req.id));
+          return reply.code(404).send(errorBody('SOURCE_NOT_FOUND', req.id));
         }
 
         const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
@@ -247,7 +252,7 @@ export function buildApp({
           });
           if (!check.ok) {
             metrics.ingest.inc({ result: 'invalid_signature' });
-            return reply.code(401).send(error('INVALID_SIGNATURE', req.id));
+            return reply.code(401).send(errorBody('INVALID_SIGNATURE', req.id));
           }
         }
 
