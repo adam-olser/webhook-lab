@@ -17,6 +17,7 @@ const app = buildApp({
   config,
   publicSourceIds: config.PUBLIC_SOURCE_IDS,
   ...(config.WEB_DIST_DIR === undefined ? {} : { webRoot: config.WEB_DIST_DIR }),
+  trustProxy: config.TRUST_PROXY,
   encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
   apiKeyPepper: config.API_KEY_HASH_SECRET,
 });
