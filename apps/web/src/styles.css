@@ -840,3 +840,44 @@ h3,
   font-weight: 500;
   min-width: 0;
 }
+
+/* ---- sources and endpoints ---- */
+.item h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.row-flex.nowrap {
+  flex-wrap: nowrap;
+}
+code.url {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 9px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+.hint {
+  margin: 0;
+  font-size: 12px;
+}
+.url-line {
+  margin: 8px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

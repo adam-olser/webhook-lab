@@ -6,7 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Events } from './Events';
 
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
-const source = (id: string, name: string) => ({ id, name, ingestKey: `k_${id}`, signed: false });
+const source = (id: string, name: string) => ({
+  id,
+  name,
+  ingestKey: `k_${id}`,
+  signed: false,
+  createdAt: '2026-01-01T00:00:00.000Z',
+});
 const row = (id: string, sourceId: string, eventType: string | null) => ({
   id,
   sourceId,

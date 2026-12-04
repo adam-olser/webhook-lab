@@ -1,12 +1,54 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api, page, source } from './api';
+import { api, page, source, type Source } from './api';
 import { useToast } from './toast';
 import { Copy, Empty, LoadError, Skeleton } from './ui';
 
 const sourcePage = page(source);
 const created = source.extend({ verifySecret: z.string().optional() });
+
+const mask = (key: string) => `${key.slice(0, 4)}${'•'.repeat(12)}`;
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** The ingest URL is a capability, so it stays hidden until revealed. Copy always has the whole URL. */
+function SourceCard({ source: s }: { source: Source }) {
+  const [revealed, setRevealed] = useState(false);
+  const base = `${window.location.origin}/api/v1/ingest/`;
+  return (
+    <article className="card item">
+      <div className="row-flex">
+        <h3>{s.name}</h3>
+        <span className={`badge ${s.signed ? 'succeeded' : 'idle'}`}>
+          {s.signed ? 'signed' : 'unsigned'}
+        </span>
+        <span className="grow" />
+        <span className="muted">Created {day.format(new Date(s.createdAt))}</span>
+      </div>
+      <div className="field">
+        <span className="label">Ingest URL</span>
+        <div className="row-flex nowrap">
+          <code className="url grow">
+            POST {base}
+            {revealed ? s.ingestKey : mask(s.ingestKey)}
+          </code>
+          <button
+            className="btn"
+            onClick={() => {
+              setRevealed(!revealed);
+            }}
+          >
+            {revealed ? 'Hide' : 'Reveal'}
+          </button>
+          <Copy text={`${base}${s.ingestKey}`} label="Copy ingest URL" />
+        </div>
+        <span className="muted hint">
+          Anyone with this URL can send events. Treat it like a password.
+        </span>
+      </div>
+    </article>
+  );
+}
 
 export function Sources() {
   const client = useQueryClient();
@@ -24,7 +66,6 @@ export function Sources() {
       void client.invalidateQueries({ queryKey: ['sources'] });
     },
   });
-  const origin = window.location.origin;
   return (
     <section>
       <form
@@ -57,24 +98,9 @@ export function Sources() {
         </Empty>
       )}
       <div className="list">
-        {q.data?.items.map((s) => {
-          const url = `${origin}/api/v1/ingest/${s.ingestKey}`;
-          return (
-            <div key={s.id} className="card item">
-              <div className="row-flex">
-                <strong>{s.name}</strong>
-                <span className={`badge ${s.signed ? 'succeeded' : 'idle'}`}>
-                  {s.signed ? 'signed' : 'unsigned'}
-                </span>
-                <span className="grow" />
-                <Copy text={url} label="Copy ingest URL" />
-              </div>
-              <div className="mono muted" style={{ marginTop: 6, wordBreak: 'break-all' }}>
-                POST {url}
-              </div>
-            </div>
-          );
-        })}
+        {q.data?.items.map((s) => (
+          <SourceCard key={s.id} source={s} />
+        ))}
       </div>
     </section>
   );
