@@ -95,7 +95,8 @@ jobs:
         run: |
           SSH="ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes"
           scp -i "$HOME/.ssh/deploy_key" -o StrictHostKeyChecking=yes \
-            deploy/compose.prod.yml deploy/Caddyfile "$TARGET:/opt/webhook-lab/"
+            deploy/compose.prod.yml deploy/Caddyfile deploy/backup.sh deploy/restore.sh \
+            deploy/keepalive.sh "$TARGET:/opt/webhook-lab/"
           $SSH "$TARGET" "TAG=$TAG bash -s" < deploy/deploy.sh
       - name: Smoke test
         id: smoke

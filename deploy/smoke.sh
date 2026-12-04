@@ -12,8 +12,11 @@ for _ in $(seq 1 30); do
 done
 [ -n "$ready" ] || { echo "not ready: $base/api/v1/health/ready" >&2; exit 1; }
 
-curl -fsS "$base/" | grep -q '<div id="root">' || { echo 'dashboard did not load' >&2; exit 1; }
-curl -fsS "$base/api/v1/openapi.json" | grep -q '"openapi"' || { echo 'openapi document missing' >&2; exit 1; }
+# Into variables, not `curl | grep -q`: grep exiting early would make curl fail under pipefail.
+page=$(curl -fsS "$base/") || { echo 'dashboard request failed' >&2; exit 1; }
+[[ "$page" == *'<div id="root">'* ]] || { echo 'dashboard did not load' >&2; exit 1; }
+spec=$(curl -fsS "$base/api/v1/openapi.json") || { echo 'openapi request failed' >&2; exit 1; }
+[[ "$spec" == *'"openapi"'* ]] || { echo 'openapi document missing' >&2; exit 1; }
 # Unauthenticated management calls must be refused.
 code=$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/sources")
 [ "$code" = 401 ] || { echo "GET /sources without a key returned $code, expected 401" >&2; exit 1; }
