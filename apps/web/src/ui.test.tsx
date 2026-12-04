@@ -31,7 +31,7 @@ describe('ui parts', () => {
       </>,
     );
     expect(screen.getByText('30s ago')).toBeTruthy();
-    expect(screen.getByText('in 2m 5s')).toBeTruthy();
+    expect(screen.getByText('in 2m')).toBeTruthy();
     expect(screen.getByText('-')).toBeTruthy();
   });
 

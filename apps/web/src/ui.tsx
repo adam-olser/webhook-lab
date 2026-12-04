@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { relativeTime, subscribeToClock } from './relative-time';
 
 export const STATUSES = ['pending', 'processing', 'succeeded', 'failed', 'cancelled'] as const;
 
@@ -6,29 +7,13 @@ export function Badge({ status }: { status: string }) {
   return <span className={`badge ${status}`}>{status}</span>;
 }
 
-/** "5s ago" / "in 2m", refreshed every second so the dashboard feels live. */
+/** "5s ago" / "in 2m". Re-renders only when its own text changes (see relative-time.ts). */
 export function Rel({ iso }: { iso: string | null }) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => {
-      tick((n) => n + 1);
-    }, 1000);
-    return () => {
-      clearInterval(t);
-    };
-  }, []);
-  if (iso === null) return <span className="muted">-</span>;
-  const s = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
-  const a = Math.abs(s);
-  const text =
-    a < 60
-      ? `${String(a)}s`
-      : a < 3600
-        ? `${String(Math.floor(a / 60))}m ${String(a % 60)}s`
-        : `${String(Math.floor(a / 3600))}h ${String(Math.floor((a % 3600) / 60))}m`;
-  return (
-    <span title={new Date(iso).toLocaleString()}>{s >= 0 ? `in ${text}` : `${text} ago`}</span>
+  const text = useSyncExternalStore(subscribeToClock, () =>
+    iso === null ? '-' : relativeTime(iso, Date.now()),
   );
+  if (iso === null) return <span className="muted">-</span>;
+  return <span title={new Date(iso).toLocaleString()}>{text}</span>;
 }
 
 export function Copy({ text, label = 'Copy' }: { text: string; label?: string }) {
