@@ -59,6 +59,21 @@ export const attempt = z.object({
   durationMs: z.number().nullable(),
 });
 export type Attempt = z.infer<typeof attempt>;
+export const sessionRow = z.object({
+  id: z.string(),
+  deviceLabel: z.string().nullable(),
+  createdAt: z.string(),
+  lastSeenAt: z.string(),
+  current: z.boolean(),
+});
+export const apiKeyRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  prefix: z.string(),
+  lastUsedAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
 export const stats = z.object({ deliveries: z.record(z.string(), z.number()) });
 
 export class ApiError extends Error {
@@ -79,9 +94,16 @@ export async function api<S extends z.ZodType>(
   path: string,
   body?: unknown,
 ): Promise<z.infer<S>> {
+  // A pasted key is sent as a Bearer token. A browser session is a cookie, which the browser attaches
+  // itself; its changes also carry a fixed header that another site cannot add (ADR 15, CSRF).
+  const key = getKey();
   const res = await fetch(`/api/v1${path}`, {
     method,
-    headers: { authorization: `Bearer ${getKey()}`, 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(key === '' ? {} : { authorization: `Bearer ${key}` }),
+      ...(method === 'GET' ? {} : { 'x-requested-with': 'webhook-lab' }),
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const json: unknown = res.status === 204 ? {} : await res.json();

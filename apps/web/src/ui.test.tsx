@@ -128,7 +128,7 @@ describe('App', () => {
   it('asks for an API key at #/admin, then stores it and shows the dashboard', async () => {
     window.location.hash = '#/admin';
     renderApp();
-    await userEvent.type(screen.getByPlaceholderText('whk_...'), 'whk_test');
+    await userEvent.type(await screen.findByPlaceholderText('whk_...'), 'whk_test');
     await userEvent.click(screen.getByText('Continue'));
     expect(sessionStorage.getItem('webhook-lab-api-key')).toBe('whk_test');
     expect(await screen.findByText('Sign out')).toBeTruthy();
@@ -149,6 +149,6 @@ describe('App', () => {
     sessionStorage.setItem('webhook-lab-api-key', 'whk_abc');
     renderApp();
     await userEvent.click(await screen.findByText('Sign out'));
-    expect(screen.getByPlaceholderText('whk_...')).toBeTruthy();
+    expect(await screen.findByPlaceholderText('whk_...')).toBeTruthy();
   });
 });

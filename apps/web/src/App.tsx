@@ -1,17 +1,25 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { getKey, setKey } from './api';
+import { z } from 'zod';
+import { Access } from './Access';
+import { api, getKey, setKey } from './api';
+import { forgetSignedIn, hasSignedInBefore, useAuth } from './auth';
 import { Deliveries } from './Deliveries';
 import { Endpoints } from './Endpoints';
 import { Events } from './Events';
 import { SignOutContext } from './session';
 import { AdminShell, type Page } from './Shell';
 import { Showcase } from './Showcase';
+import { LOGIN_NOTICE, SignIn } from './SignIn';
 import { Sources } from './Sources';
-import { Logo } from './ui';
 import { StatsBar } from './StatsBar';
+import { Skeleton } from './ui';
 
-/** `#/admin` is the dashboard; anyone with a stored key lands there, everyone else sees the showcase. */
-function useAdminRoute(hasKey: boolean): boolean {
+/**
+ * `#/admin` is the dashboard. Anyone with a stored key, a browser that signed in before, or one that
+ * GitHub just sent back with a sign-in result lands there; everyone else sees the showcase.
+ */
+function useAdminRoute(known: boolean, returning: boolean): boolean {
   const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
     const on = () => {
@@ -24,92 +32,89 @@ function useAdminRoute(hasKey: boolean): boolean {
   }, []);
   if (hash === '#/admin') return true;
   if (hash === '#/showcase') return false;
-  return hasKey;
+  return known || returning;
+}
+
+/** The result GitHub's redirect left in the address (`/?login=denied`), read once and then removed. */
+function useLoginResult(): string | undefined {
+  const [result] = useState(() => new URLSearchParams(window.location.search).get('login'));
+  useEffect(() => {
+    if (result !== null)
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }, [result]);
+  return result ?? undefined;
 }
 
 export function App() {
+  const client = useQueryClient();
   const [key, setKeyState] = useState(getKey());
-  const admin = useAdminRoute(key !== '');
+  const result = useLoginResult();
+  const admin = useAdminRoute(key !== '' || hasSignedInBefore(), result !== undefined);
+  const auth = useAuth({ key, admin });
   const [tab, setTab] = useState<Page>('Events');
   const [status, setStatus] = useState<string | undefined>();
 
   if (!admin) return <Showcase />;
-
-  if (key === '') {
+  if (auth.status === 'loading')
     return (
-      <div className="login-split">
-        <section className="login-brand">
-          <div className="brand">
-            <Logo size={36} />
-            <span className="brand-name">Webhook Lab</span>
-          </div>
-          <div className="login-pitch">
-            <h2>See every event and every attempt.</h2>
-            <ul className="ticks">
-              <li>Inspect payloads, headers and the response to each attempt</li>
-              <li>Replay a delivery without touching the sender</li>
-              <li>Manage sources, endpoints and signing secrets</li>
-            </ul>
-          </div>
-        </section>
-        <section className="login-form">
-          <div className="login-box">
-            <div>
-              <h1>Sign in</h1>
-              <p className="muted">Paste an API key to open the dashboard.</p>
-            </div>
-            <form
-              className="login-fields"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const v = new FormData(e.currentTarget).get('key');
-                if (typeof v === 'string' && v.trim() !== '') {
-                  setKey(v.trim());
-                  setKeyState(v.trim());
-                }
-              }}
-            >
-              <label htmlFor="api-key" className="label">
-                API key
-              </label>
-              <input id="api-key" name="key" placeholder="whk_..." autoFocus />
-              <span className="muted hint">
-                Kept in this browser tab only. Closing the tab signs you out.
-              </span>
-              <button className="btn primary wide">Continue</button>
-            </form>
-            <div className="card item">
-              <strong>Need a key?</strong>
-              <p className="muted hint">
-                Locally, <code>pnpm seed</code> prints one. On a server, create one with the
-                create-key script (see docs/deploy.md). Keys are shown once and stored hashed.
-              </p>
-            </div>
-            <a href="#/showcase">← View the public showcase</a>
-          </div>
-        </section>
+      <div className="wrap">
+        <Skeleton rows={3} />
       </div>
     );
-  }
+  if (auth.status === 'out')
+    return (
+      <SignIn
+        config={auth.config}
+        notice={result === undefined ? undefined : LOGIN_NOTICE[result]}
+        onKey={(k) => {
+          setKey(k);
+          setKeyState(k);
+        }}
+      />
+    );
 
-  const signOut = () => {
+  /** Ends the session on the server (a no-op for a pasted key), then forgets everything here. */
+  const signOut = async () => {
+    try {
+      await api(z.unknown(), 'POST', '/auth/logout');
+    } catch {
+      // Signing out locally must not depend on the server answering.
+    }
     setKey('');
     setKeyState('');
+    forgetSignedIn();
+    // Drop the data pages' caches, but keep the live auth query and tell it nobody is signed in:
+    // clearing the whole cache would detach it, and the screen would never change.
+    client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+    client.setQueryData(['auth', 'session'], null);
   };
+
   return (
-    <SignOutContext.Provider value={signOut}>
-      <AdminShell page={tab} onPage={setTab} onSignOut={signOut}>
+    <SignOutContext.Provider
+      value={() => {
+        void signOut();
+      }}
+    >
+      <AdminShell
+        page={tab}
+        onPage={setTab}
+        onSignOut={() => {
+          void signOut();
+        }}
+        account={auth.email}
+      >
         <StatsBar
           active={tab === 'Deliveries' ? status : undefined}
           onPick={(s) => {
             setStatus(s);
-            setTab('Deliveries');
+            if (s !== undefined) setTab('Deliveries');
           }}
         />
         {tab === 'Events' && <Events />}
         {tab === 'Deliveries' && <Deliveries status={status} onStatus={setStatus} />}
         {tab === 'Sources' && <Sources />}
         {tab === 'Endpoints' && <Endpoints />}
+        {tab === 'Access' && <Access />}
       </AdminShell>
     </SignOutContext.Provider>
   );

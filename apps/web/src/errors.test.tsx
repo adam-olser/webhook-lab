@@ -35,7 +35,7 @@ describe('a failed load', () => {
     expect(await screen.findByText('That key was not accepted')).toBeTruthy();
     expect(screen.queryByText(/Is the API running/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
-    expect(screen.getByPlaceholderText('whk_...')).toBeTruthy();
+    expect(await screen.findByPlaceholderText('whk_...')).toBeTruthy();
     expect(sessionStorage.getItem('webhook-lab-api-key')).toBe('');
   });
 

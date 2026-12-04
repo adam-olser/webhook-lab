@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ApiError } from './api';
+import { ApiError, getKey } from './api';
 import { relativeTime, subscribeToClock } from './relative-time';
 import { useSignOut } from './session';
 
@@ -112,16 +112,22 @@ export function Copy({ text, label = 'Copy' }: { text: string; label?: string })
 export function LoadError({ error, what }: { error: unknown; what: string }) {
   const signOut = useSignOut();
   const client = useQueryClient();
-  if (error instanceof ApiError && error.status === 401)
+  if (error instanceof ApiError && error.status === 401) {
+    const viaKey = getKey() !== '';
     return (
       <div role="alert" className="banner warn">
-        <strong>That key was not accepted</strong>
-        <span>It may have been revoked. Sign in again with a current key.</span>
+        <strong>{viaKey ? 'That key was not accepted' : 'You were signed out'}</strong>
+        <span>
+          {viaKey
+            ? 'It may have been revoked. Sign in again with a current key.'
+            : 'Your session ended. Sign in again to continue.'}
+        </span>
         <button className="btn small" onClick={signOut}>
           Sign in again
         </button>
       </div>
     );
+  }
   return (
     <div role="alert" className="banner err">
       <span>Could not load {what}. Is the API running?</span>
