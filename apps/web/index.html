@@ -8,7 +8,8 @@
       name="description"
       content="Receive, fan out and reliably deliver webhooks: retries, signatures, replay and a live dashboard."
     />
-    <meta name="theme-color" content="#4f46e5" />
+    <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:title" content="Webhook Lab" />
     <meta
@@ -16,9 +17,38 @@
       content="Receive, fan out and reliably deliver webhooks with retries, signatures and replay."
     />
     <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="static-intro">
+        <h1>Every event in. Every delivery out. Every attempt on record.</h1>
+        <p>
+          Events are received, fanned out to subscribed endpoints, signed, retried with backoff and
+          tracked. This page shows aggregate activity only: no payloads, URLs or credentials.
+        </p>
+        <ol>
+          <li>
+            <strong>A source gets an event.</strong>
+            Each source has its own ingest URL. Signed sources are verified before anything is
+            stored.
+          </li>
+          <li>
+            <strong>Saved before it is sent.</strong>
+            The event and one delivery per subscribed endpoint commit in a single transaction.
+          </li>
+          <li>
+            <strong>Signed, retried, never lost.</strong>
+            Every request is signed with Standard Webhooks and retried with backoff on failure.
+          </li>
+          <li>
+            <strong>Every attempt on record.</strong>
+            Status, latency and response are kept per attempt, and any delivery can be replayed.
+          </li>
+        </ol>
+        <noscript>The live numbers and the traffic chart need JavaScript.</noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1161,3 +1161,31 @@ pre {
   align-items: center;
   gap: 8px 14px;
 }
+
+/* ---- the page before the app takes over (crawlers, link previews, scripts off) ---- */
+.static-intro {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 56px 24px;
+}
+.static-intro h1 {
+  font-size: clamp(30px, 5vw, 48px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  margin-bottom: 16px;
+}
+.static-intro p,
+.static-intro li {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.static-intro ol {
+  display: grid;
+  gap: 14px;
+  padding-left: 22px;
+}
+.static-intro strong {
+  display: block;
+  color: var(--text);
+}
