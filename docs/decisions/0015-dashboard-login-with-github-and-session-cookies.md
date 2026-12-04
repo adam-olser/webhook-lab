@@ -80,13 +80,13 @@ In one sentence each:
 ```
 Browser                         API                                GitHub
   | GET /api/v1/auth/github/login |                                  |
-  |------------------------------>| make state; set __Host-oauth-state (httpOnly, 10 min)
-  |<---- 302 to github.com/login/oauth/authorize?client_id&redirect_uri&state
+  |------------------------------>| make state and a PKCE verifier; set __Host-oauth (httpOnly, 10 min)
+  |<---- 302 to github.com/login/oauth/authorize?client_id&redirect_uri&state&code_challenge&code_challenge_method=S256
   |--------------------------------------------------------------->  user signs in, approves
   |<---- 302 back to /api/v1/auth/github/callback?code&state
   | GET callback (with state cookie)|                                |
   |------------------------------>| check state == cookie, single use
-  |                               | POST github.com/login/oauth/access_token (code)  --->
+  |                               | POST github.com/login/oauth/access_token (code, code_verifier)  --->
   |                               | GET  api.github.com/user (token)                 --->
   |                               | look up identity (github, id) -> user_id; none? 403, log result only
   |                               | (a login never creates a user or a link)
@@ -94,8 +94,8 @@ Browser                         API                                GitHub
   |<---- 302 to /#/admin
 ```
 
-- `state` is 32 random bytes, bound to a short-lived httpOnly cookie, compared in constant time and deleted on use. This defends against login CSRF (an attacker making your browser sign in as them).
-- PKCE is added if GitHub supports it for OAuth apps; `state` is mandatory either way (see Open questions).
+- `state` is 32 random bytes, bound to the short-lived httpOnly `__Host-oauth` cookie, compared in constant time and deleted on use. This defends against login CSRF (an attacker making your browser sign in as them).
+- **PKCE (S256) is used.** GitHub added PKCE for OAuth apps on github.com in July 2025 and recommends it; it accepts `S256` only and does not require it. The server generates a random `code_verifier`, sends its SHA-256 as `code_challenge`, and sends the verifier when exchanging the code, so a stolen authorization code is useless on its own. `state` stays regardless: it defends the login against CSRF, PKCE defends the code.
 - A new session is created on every login (no session fixation). Any previous session cookie is replaced.
 - The redirect target after login is fixed (`/#/admin`), never taken from a query parameter, so there is no open redirect.
 - Failure of any step answers a generic error page and logs only the result and reason code (`state_mismatch`, `not_allowed`, `github_error`), never the code, state, token, login name or id.
@@ -150,11 +150,11 @@ New table `sessions`:
 | Cookie             | Value                | Attributes                                                              |
 | ------------------ | -------------------- | ----------------------------------------------------------------------- |
 | `__Host-session`   | opaque session token | `HttpOnly; Secure; SameSite=Lax; Path=/`, no `Domain`, `Max-Age` 30 days |
-| `__Host-oauth-state` | login state        | `HttpOnly; Secure; SameSite=Lax; Path=/`, `Max-Age` 600                 |
+| `__Host-oauth`     | `state.verifier` (both base64url, so `.` cannot occur inside either) | `HttpOnly; Secure; SameSite=Lax; Path=/`, `Max-Age` 600, deleted on use |
 
 - The `__Host-` prefix makes browsers refuse the cookie unless it is `Secure`, has `Path=/` and no `Domain`, so a sibling subdomain (DuckDNS gives us a shared parent domain) cannot set or shadow it.
 - `SameSite=Lax` is required because the OAuth redirect back from GitHub is a cross-site top-level navigation that must carry the state cookie. The session cookie uses the same setting; see CSRF below for why that is sufficient here.
-- Cookie parsing and serialising are small pure functions in `core` with property tests. Whether to use `@fastify/cookie` instead is an open question; the preference is the maintained plugin for consistency with `@fastify/static` and `@fastify/rate-limit`.
+- Cookies are parsed and serialised by `@fastify/cookie`, the maintained Fastify plugin (same family as `@fastify/static` and `@fastify/rate-limit`). It is audited and checked with `pnpm audit` when added. What stays in `core` as pure, property-tested code is the policy: the attribute set (the `__Host-` rules) and the expiry decisions.
 
 ### Authenticator
 
@@ -194,7 +194,7 @@ Rule 16 is amended in the same PR to name this exception and the reason.
 
 ### Local development
 
-GitHub login is optional. With no `GITHUB_*` configuration, `auth/config` says `github: false, keyLogin: true` and the dashboard behaves exactly as today (paste a key, `pnpm seed`). `Secure` cookies work on `http://localhost` in Chromium and Firefox but not Safari, which is another reason dev keeps the key flow. Developers who want to try the OAuth path register a second OAuth app with `http://localhost:5173` callbacks.
+GitHub login is optional. With no `GITHUB_*` configuration, `auth/config` says `github: false, keyLogin: true` and the dashboard behaves exactly as today (paste a key, `pnpm seed`). `Secure` cookies work on `http://localhost` in Chromium and Firefox but not Safari, which is another reason dev keeps the key flow. Developers who want to try the OAuth path register a **separate** OAuth app for `http://localhost:5173`. GitHub now allows several redirect URIs on one app, but a shared app would put the production client secret on a laptop, so keeping two apps is deliberate.
 
 ### Break-glass and recovery
 
@@ -241,7 +241,7 @@ A counter `auth_logins_total{result}` (`ok`, `state_mismatch`, `not_allowed`, `g
 ## Rollout and rollback
 
 1. Ship the schema (expand only) and the code with the new configuration **absent**. Behaviour is unchanged; this is verified by a test that runs the existing suites with no `GITHUB_*` variables.
-2. Create the GitHub OAuth app (Settings, Developer settings, OAuth Apps) with the callback `https://<host>/api/v1/auth/github/callback`, then add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL` to the VM's `.env` and restart the api. Nobody can sign in yet: no identity is linked.
+2. Create the GitHub OAuth app (Settings, Developer settings, OAuth Apps). Register the single exact callback `https://<host>/api/v1/auth/github/callback`, **turn wildcard redirect matching off**, and do not request any scope (identity only) or `offline_access` (we discard the token and never refresh it). Then add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL` to the VM's `.env` and restart the api. Nobody can sign in yet: no identity is linked.
 3. Link your GitHub account to your existing user on the VM: `./link-github.sh <your-email> <github-numeric-id>`. It fails loudly if that user does not exist.
 4. Sign in with GitHub in a private window. Confirm sources and events are present (same user).
 5. Only then set `ALLOW_KEY_LOGIN=false`. Keep a terminal open to the VM until a second sign-in from a fresh browser works.
@@ -253,7 +253,7 @@ Rollback at any step is configuration only: unset the GitHub variables (or set `
 
 Written first, per the project's TDD rule.
 
-- **Unit and property (pure, in `core`):** cookie parse and serialise round-trip; the `__Host-` attribute set; session token generation (randomness injected as a port, rules 2); hashing; the idle and absolute expiry decision with an injected clock; the `Origin` and CSRF header check; allowlist decision.
+- **Unit and property (pure, in `core`):** the `__Host-` cookie attribute set; the PKCE verifier and challenge (against the RFC 7636 test vector); session token generation (randomness injected as a port, rules 2); hashing; the idle and absolute expiry decision with an injected clock; the `Origin` and CSRF header check; allowlist decision.
 - **SQL (Testcontainers, never mocked):** create, look up, touch (at most once a minute), expire (idle and absolute), revoke, retention delete; the unique `(provider, subject)`; lookup of an identity to its user; linking refuses an unknown user and an identity already linked elsewhere.
 - **Routes (real app, fake `GithubPort`):** login redirect carries `state` and sets the state cookie; callback success sets the session cookie with the right attributes; wrong, missing and replayed `state`; an id with no linked identity is refused with no session and no detail leaked, and no user or link row is ever created by a login; an error from GitHub; cookie auth works on the existing management routes; Bearer still works and wins when both are sent; cross-origin and missing-`Origin` unsafe requests are refused with a cookie; the same requests succeed with a Bearer key; logout revokes and clears; an expired or revoked session is `401`; `auth/config` reflects the configuration; the app with no `GITHUB_*` set behaves as today; logs and responses contain no token, code, state or cookie value.
 - **Web (component):** the sign-in screen for each combination of `github` and `keyLogin`; the session probe on load; sign out calls logout; unsafe requests carry the CSRF header; a `401` mid-session returns to sign-in.
@@ -289,13 +289,18 @@ Separate from this ADR, and not dependent on it: static, crawler-readable HTML a
 - **Session cookie on a shared parent domain** (DuckDNS) is why the `__Host-` prefix is not optional.
 - **Scope creep toward multi-user.** The model already allows several linked identities and users, but the runbook links exactly one. Adding other people also needs roles, an invitation story and per-user limits, which is a separate decision.
 
+## Questions resolved in review
+
+1. **PKCE:** yes, with `S256`. Verified against GitHub's changelog entry of 14 July 2025 ("PKCE support for OAuth and GitHub App authentication"): supported on github.com for OAuth apps, `S256` only, recommended and not required. GitHub Enterprise Server documentation says it is not supported there, which does not apply to this deployment.
+2. **Cookies:** use `@fastify/cookie`.
+3. **Session lifetimes:** 7 days idle and 30 days absolute, as proposed.
+
+Also confirmed while researching, and reflected above: new OAuth apps default to expiring user tokens (8 hours, refresh 6 months), which is irrelevant because the token is used once and dropped; apps can register up to ten redirect URIs and GitHub made wildcard matching a visible, per-URI setting that should be disabled. A changelog entry about deprecating redirect-URI fragments could not be read in full; this design does not put a fragment in `redirect_uri` (the `/#/admin` fragment is our own redirect after login, not GitHub's), so it should not apply.
+
 ## Open questions
 
-1. Does GitHub's OAuth app flow support PKCE today? If so, add it (state stays regardless). Verify in GitHub's documentation when implementing; do not rely on memory.
-2. `@fastify/cookie` or small pure helpers? Default to the plugin unless its audit or size is a problem.
-3. Session lifetimes (7 day idle, 30 day absolute) are a starting point. Shorter is safer, longer is friendlier.
-4. Whether to record a truncated user agent and last IP per session for the keys page. Default: no, to keep personal data to a minimum.
-5. Whether a signed-in operator should be able to link another GitHub account from the dashboard (needs the OAuth state bound to that session). Default: not in this decision; the CLI covers it.
+1. **What to record per session for the sessions list.** Recommendation: a coarse device label (for example "Safari on macOS") derived on the server from the `User-Agent` at login, and nothing else. No IP address, no raw `User-Agent`. Reasoning: the only job of this column is to let the operator tell "my laptop" from "an unknown device" in a list, and to revoke the unknown one. A label does that. An IP is the most personal field, changes constantly on mobile and home networks, and its location guess is unreliable, so it would add privacy cost for little security value in a one-operator system. The alternatives were: nothing (the list shows only created and last-seen times), the raw `User-Agent` (a fingerprinting surface and awkward to read), or `User-Agent` and IP (most detail, most personal data). Revisit if more than one person ever signs in.
+2. Whether a signed-in operator should be able to link another GitHub account from the dashboard (needs the OAuth state bound to that session). Default: not in this decision; the CLI covers it.
 
 ## Out of scope
 
@@ -309,3 +314,5 @@ Separate from this ADR, and not dependent on it: static, crawler-readable HTML a
 - ADR 6 (secrets), ADR 7 (capability URLs), ADR 5 (SSRF defence), ADR 14 (single VM).
 - `apps/api/src/auth.ts`, `apps/web/src/api.ts`, `packages/core/src/shared/config.ts`, `docs/rules.md` rules 2, 10, 16, 17, 19, 20, T1, T3.
 - GitHub documentation: "Authorizing OAuth apps" and "Best practices for creating an OAuth app".
+- GitHub changelog: "PKCE support for OAuth and GitHub App authentication" (14 July 2025) and "Multiple redirect URIs and token refresh for OAuth apps" (14 August 2026).
+- RFC 7636 (PKCE), RFC 6265bis (cookies and the `__Host-` prefix).
