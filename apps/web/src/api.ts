@@ -24,6 +24,7 @@ export const endpoint = z.object({
 });
 export const event = z.object({
   id: z.string(),
+  sourceId: z.string(),
   eventType: z.string().nullable(),
   externalEventId: z.string().nullable(),
   receivedAt: z.string(),

@@ -1,12 +1,12 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
-import { api, delivery, endpoint, page, type Delivery } from './api';
+import { api, delivery, page, type Delivery } from './api';
 import { Attempts } from './Attempts';
 import { useToast } from './toast';
+import { useEndpointNames } from './lookups';
 import { Badge, Empty, Rel, short, Skeleton, STATUSES } from './ui';
 
 const deliveryPage = page(delivery);
-const endpointPage = page(endpoint);
 
 export function useReplay() {
   const client = useQueryClient();
@@ -93,14 +93,6 @@ function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, s
       </tbody>
     </table>
   );
-}
-
-export function useEndpointNames(): Map<string, string> {
-  const q = useQuery({
-    queryKey: ['endpoints'],
-    queryFn: () => api(endpointPage, 'GET', '/endpoints?limit=200'),
-  });
-  return new Map((q.data?.items ?? []).map((e) => [e.id, e.name]));
 }
 
 export function Deliveries({
