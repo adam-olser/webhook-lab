@@ -78,7 +78,8 @@ describe('EventPane', () => {
   it('shows the event, its payload and the delivery timeline', async () => {
     open();
     expect(await screen.findByText('order.created')).toBeTruthy();
-    expect(await screen.findByText(/"orderId": "o_1"/)).toBeTruthy();
+    expect(await screen.findByText('"orderId"')).toBeTruthy();
+    expect(screen.getByText('"o_1"')).toBeTruthy();
     expect(await screen.findByText('Attempt 1 · 200')).toBeTruthy();
     expect(screen.getByText('Delivered')).toBeTruthy();
   });

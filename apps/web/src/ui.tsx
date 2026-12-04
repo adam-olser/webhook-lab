@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ApiError } from './api';
 import { relativeTime, subscribeToClock } from './relative-time';
@@ -110,6 +111,7 @@ export function Copy({ text, label = 'Copy' }: { text: string; label?: string })
 /** A failed load. A rejected key is not an outage, so it gets its own words and a way out. */
 export function LoadError({ error, what }: { error: unknown; what: string }) {
   const signOut = useSignOut();
+  const client = useQueryClient();
   if (error instanceof ApiError && error.status === 401)
     return (
       <div role="alert" className="banner warn">
@@ -122,13 +124,52 @@ export function LoadError({ error, what }: { error: unknown; what: string }) {
     );
   return (
     <div role="alert" className="banner err">
-      Could not load {what}. Is the API running?
+      <span>Could not load {what}. Is the API running?</span>
+      <button
+        className="btn small"
+        onClick={() => {
+          void client.invalidateQueries();
+        }}
+      >
+        Retry
+      </button>
     </div>
   );
 }
 
+// A string (a key when a colon follows it), true/false, null, or a number. Strings are matched
+// whole first, so nothing inside one is mistaken for another token.
+const JSON_TOKEN =
+  /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false)\b|\b(null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+
+/** Pretty-printed JSON with the token kinds coloured. The text is exactly JSON.stringify's. */
 export function Json({ value }: { value: unknown }) {
-  return <pre>{JSON.stringify(value, null, 2)}</pre>;
+  const text = JSON.stringify(value, null, 2);
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(JSON_TOKEN)) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    const [, string, colon, bool, nul] = m;
+    const kind =
+      string !== undefined
+        ? colon !== undefined
+          ? 'j-key'
+          : 'j-str'
+        : bool !== undefined
+          ? 'j-bool'
+          : nul !== undefined
+            ? 'j-null'
+            : 'j-num';
+    parts.push(
+      <span key={m.index} className={kind}>
+        {string ?? m[0]}
+      </span>,
+    );
+    if (colon !== undefined) parts.push(colon);
+    last = m.index + m[0].length;
+  }
+  parts.push(text.slice(last));
+  return <pre>{parts}</pre>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {

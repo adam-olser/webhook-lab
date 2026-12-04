@@ -1131,3 +1131,33 @@ code.url {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- json ---- */
+pre {
+  line-height: 1.65;
+  color: var(--text);
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 14px;
+}
+.j-key {
+  color: var(--accent-text);
+}
+.j-str {
+  color: var(--ok);
+}
+.j-num {
+  color: var(--warn);
+}
+.j-bool {
+  color: var(--info);
+}
+.j-null {
+  color: var(--subtle);
+}
+.banner.err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
