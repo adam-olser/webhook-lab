@@ -4,18 +4,18 @@
 ARG APP=api
 
 # Dashboard build. Only the api image carries it: web-worker is an empty stage.
-FROM node:24-slim AS web-api
+FROM node:26-slim AS web-api
 RUN corepack enable
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
 RUN pnpm install --frozen-lockfile --filter "@webhook-lab/web..." && pnpm --filter @webhook-lab/web build
-FROM node:24-slim AS web-worker
+FROM node:26-slim AS web-worker
 RUN mkdir -p /app/apps/web/dist
 FROM web-${APP} AS webdist
 
-FROM node:24-slim
+FROM node:26-slim
 ARG APP
 ARG ENTRY=server
 ENV NODE_ENV=production ENTRY=${ENTRY}
