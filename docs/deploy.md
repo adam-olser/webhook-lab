@@ -100,13 +100,17 @@ Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, an
 ### 6. Backups
 
 ```bash
-age-keygen -o age-identity.txt        # on YOUR machine; keep this file safe and off the server
+age-keygen -pq=false -o age-identity.txt   # on YOUR machine; keep this file safe and off the server
 cp backup.env.example backup.env     # in /opt/webhook-lab: paste the public key and the R2 credentials, chmod 600
 ./backup.sh                           # run once by hand and look at the bucket
-sudo cp cron.example /etc/cron.d/webhook-lab
+sed -e 's/ ubuntu / <your-user> /' -e '/keepalive.sh/d' cron.example | sudo tee /etc/cron.d/webhook-lab   # drop keepalive off Oracle
+sudo touch /var/log/webhook-lab-backup.log /var/log/webhook-lab-duckdns.log
+sudo chown <your-user> /var/log/webhook-lab-backup.log /var/log/webhook-lab-duckdns.log
 ```
 
-(The deploy workflow copies `backup.env.example` and `cron.example` next to the scripts, so run this after the first deploy. Edit the user in `cron.example` if yours is not `ubuntu`.) Practise a restore before you need one, on a spare machine or a scratch database: `rclone copyto "$BACKUP_REMOTE/<name>" b.dump.age`, then `CONFIRM=yes ./restore.sh b.dump.age age-identity.txt`. CI proves the scripts work against Postgres 18 on every change; it cannot prove your R2 credentials or your key custody.
+Create the two log files first: the jobs run as your user, which cannot create files in `/var/log`, and cron then skips the job silently when its redirect fails. Use `-pq=false` for the age key: age 1.3 and newer generate post-quantum keys by default, and the `age` that Ubuntu 24.04 installs with apt cannot encrypt to them.
+
+(The deploy workflow copies `backup.env.example` and `cron.example` next to the scripts, so run this after the first deploy.) Practise a restore before you need one, on a spare machine or a scratch database: `rclone copyto "$BACKUP_REMOTE/<name>" b.dump.age`, then `CONFIRM=yes ./restore.sh b.dump.age age-identity.txt`. CI proves the scripts work against Postgres 18 on every change; it cannot prove your R2 credentials or your key custody.
 
 ## Day to day
 
