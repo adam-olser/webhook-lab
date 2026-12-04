@@ -74,7 +74,7 @@ describe('admin shell', () => {
       '#/showcase',
     );
     await userEvent.click(within(nav).getByRole('button', { name: 'Sign out' }));
-    expect(screen.getByPlaceholderText('whk_...')).toBeTruthy();
+    expect(await screen.findByPlaceholderText('whk_...')).toBeTruthy();
   });
 });
 
