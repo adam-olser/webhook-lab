@@ -91,11 +91,39 @@ Set `DOMAIN`, `IMAGE_PREFIX=ghcr.io/adam-olser/webhook-lab` and leave `TAG=lates
 
 ```bash
 cd /opt/webhook-lab
-docker compose --env-file .env -f compose.prod.yml exec api sh -c \
-  'cd /app/apps/api && ./node_modules/.bin/tsx src/scripts/create-api-key.ts you@example.com'
+./create-key.sh <your-email> --new-user
 ```
 
+`--new-user` is needed only the first time: it creates your user. Afterwards leave it off, so a mistyped email is refused instead of silently creating a second, empty user. The key is shown once; keep it in a password manager.
+
 Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo` answers `200` to any `POST` and never reads the body (a route in `deploy/Caddyfile`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `docker compose --env-file .env -f compose.prod.yml up -d`.
+
+### 5b. Sign in with GitHub (optional)
+
+Replaces pasting a key into the page. The design and the reasons are in [ADR 15](decisions/0015-dashboard-login-with-github-and-session-cookies.md); everything below is reversible by configuration alone.
+
+1. **Create the OAuth app** (GitHub, Settings, Developer settings, OAuth Apps, New). Homepage `https://<name>.duckdns.org`. Callback URL exactly `https://<name>.duckdns.org/api/v1/auth/github/callback`, and **turn wildcard redirect matching off**. Request no scopes. Generate a client secret.
+2. **Configure the server.** In `/opt/webhook-lab/.env` set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL=https://<name>.duckdns.org` (all three, or none), then `docker compose --env-file .env -f compose.prod.yml up -d`. Nobody can sign in yet: no GitHub account is linked.
+3. **Link your account** (once, on the server). Find your numeric id (`https://api.github.com/users/<login>`, field `id`), then:
+   ```bash
+   ./link-github.sh <your-email> <github-numeric-id>
+   # or let it look the id up: ./link-github.sh <your-email> --github-login <login>
+   ```
+   It fails if that user does not exist, never creates one, and refuses an account linked to someone else.
+4. **Sign in** in a private window: Admin, Sign in with GitHub. Your sources and events must be there (the same user).
+5. **Sign in from a second browser**, and only then set `ALLOW_KEY_LOGIN=false` in `.env` and restart the api to hide the key field. Keep an SSH session open until the second sign-in has worked.
+
+API keys keep working throughout, for scripts and `curl`. The dashboard's **Access** page lists your browser sessions and API keys and can revoke either.
+
+| Situation | What to do |
+| --- | --- |
+| GitHub is down, or you lost access to the account | `ALLOW_KEY_LOGIN=true` in `.env` and restart the api, then sign in with a key (`./create-key.sh <your-email>` if you need one). |
+| You want a different GitHub account | Delete the old row (`DELETE FROM user_identities WHERE provider = 'github' AND subject = '<id>'`), run `./link-github.sh` with the new id, and revoke the old account's sessions on the Access page. |
+| A browser session may be stolen | Revoke it on the Access page, or `UPDATE sessions SET revoked_at = now() WHERE revoked_at IS NULL` to sign everything out. |
+| The client secret leaked | Generate a new one in GitHub, update `.env`, restart the api. Existing sessions are unaffected. |
+| Another person needs their own dashboard | `./create-key.sh <their-email> --new-user`, then `./link-github.sh <their-email> <their-github-id>`. They see only their own data. |
+
+**Rollback at any step:** unset the three GitHub variables, or set `ALLOW_KEY_LOGIN=true`. The new tables are additive and harmless when unused.
 
 ### 6. Backups
 
