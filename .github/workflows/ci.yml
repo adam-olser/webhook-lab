@@ -25,6 +25,15 @@ jobs:
       - run: pnpm --filter @webhook-lab/web build
       - run: docker compose --env-file deploy/production.env.example -f deploy/compose.prod.yml config -q
 
+  # A backup that has never been restored does not count: dump, encrypt, upload, restore, compare.
+  backup-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: shellcheck deploy/*.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq age rclone
+      - run: deploy/test-backup.sh
+
   architecture:
     runs-on: ubuntu-latest
     steps:

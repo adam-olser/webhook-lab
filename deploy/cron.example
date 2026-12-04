@@ -1,0 +1,4 @@
+# /etc/cron.d/webhook-lab   (install: sudo cp cron.example /etc/cron.d/webhook-lab, adjust the user)
+# Backup at 03:17 UTC daily; keepalive 5 minutes at the start of every hour.
+17 3 * * * ubuntu /opt/webhook-lab/backup.sh >> /var/log/webhook-lab-backup.log 2>&1
+0 * * * * ubuntu /opt/webhook-lab/keepalive.sh
