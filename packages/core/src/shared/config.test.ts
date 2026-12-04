@@ -95,6 +95,18 @@ describe('loadConfig', () => {
       );
     });
 
+    it('treat a blank value, as compose passes for a variable that is not set, as not set', () => {
+      const c = loadConfig({
+        ...base,
+        GITHUB_CLIENT_ID: '',
+        GITHUB_CLIENT_SECRET: '',
+        PUBLIC_URL: '',
+      });
+      expect(c.GITHUB_CLIENT_ID).toBeUndefined();
+      expect(c.GITHUB_CLIENT_SECRET).toBeUndefined();
+      expect(c.PUBLIC_URL).toBeUndefined();
+    });
+
     it('read ALLOW_KEY_LOGIN, which can be switched off once GitHub login works', () => {
       expect(loadConfig({ ...base, ALLOW_KEY_LOGIN: 'false' }).ALLOW_KEY_LOGIN).toBe(false);
       expect(() => loadConfig({ ...base, ALLOW_KEY_LOGIN: 'nope' })).toThrow();

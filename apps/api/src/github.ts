@@ -7,6 +7,7 @@ import { z } from 'zod';
 // the narrow exception to rules 16). This is the only API file allowed to make outbound calls.
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const USER_URL = 'https://api.github.com/user';
+const USERS_URL = 'https://api.github.com/users/';
 const TIMEOUT_MS = 5_000;
 const MAX_BYTES = 64 * 1024;
 const USER_AGENT = 'webhook-lab';
@@ -97,4 +98,27 @@ export function createGithubClient(d: { clientId: string; clientSecret: Secret }
         : { ok: false };
     },
   };
+}
+
+// GitHub's own rule for a login: letters, digits and single hyphens, not at either end, 39 at most.
+// Checked before anything is requested, so the login cannot change the path it is appended to.
+const LOGIN = /^(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)$/;
+
+/**
+ * The public id of a GitHub login, for the operator tool that links an account. The numeric id is
+ * what is stored and trusted; a login can be renamed and reclaimed.
+ */
+export async function lookupGithubLogin(
+  login: string,
+): Promise<{ id: string; login: string } | undefined> {
+  if (!LOGIN.test(login)) return undefined;
+  const json = await getJson(`${USERS_URL}${login}`, {
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': USER_AGENT,
+      'x-github-api-version': '2022-11-28',
+    },
+  });
+  const parsed = userReply.safeParse(json);
+  return parsed.success ? { id: String(parsed.data.id), login: parsed.data.login } : undefined;
 }

@@ -3,6 +3,8 @@ import { Secret } from './crypto';
 import { sourceIdSchema } from './ids';
 
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
+/** Compose passes an unset variable as an empty string; for these settings that means "not set". */
+const blank = (v: unknown): unknown => (v === '' ? undefined : v);
 
 const schema = z
   .object({
@@ -44,14 +46,17 @@ const schema = z
       )
       .pipe(z.array(sourceIdSchema)),
     /** The OAuth app that signs the operator in. All-or-none with the secret and the public url. */
-    GITHUB_CLIENT_ID: z.string().min(1).optional(),
-    GITHUB_CLIENT_SECRET: z
-      .string()
-      .min(1)
-      .transform((v) => new Secret(v))
-      .optional(),
+    GITHUB_CLIENT_ID: z.preprocess(blank, z.string().min(1).optional()),
+    GITHUB_CLIENT_SECRET: z.preprocess(
+      blank,
+      z
+        .string()
+        .min(1)
+        .transform((v) => new Secret(v))
+        .optional(),
+    ),
     /** The site's own url: the OAuth callback is built from it and it is the one Origin accepted. */
-    PUBLIC_URL: z.url().optional(),
+    PUBLIC_URL: z.preprocess(blank, z.url().optional()),
     /** Whether the dashboard still offers "paste an API key". Switch off once GitHub login works. */
     ALLOW_KEY_LOGIN: bool.default(true),
   })

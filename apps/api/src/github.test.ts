@@ -1,6 +1,6 @@
 import { Secret } from '@webhook-lab/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { createGithubClient } from './github';
+import { createGithubClient, lookupGithubLogin } from './github';
 
 const client = createGithubClient({ clientId: 'Iv1.abc', clientSecret: new Secret('shh-secret') });
 const reply = (body: unknown, status = 200) =>
@@ -103,5 +103,47 @@ describe('fetchUser', () => {
   ])('fails closed on %s, without throwing', async (_name, make) => {
     fetchMock.mockImplementation(make);
     expect(await client.fetchUser(token)).toEqual({ ok: false });
+  });
+});
+
+describe('lookupGithubLogin', () => {
+  it('asks the one users url for a login and returns its numeric id', async () => {
+    fetchMock.mockReturnValue(reply({ id: 583231, login: 'octocat' }));
+    expect(await lookupGithubLogin('octocat')).toEqual({ id: '583231', login: 'octocat' });
+    const { url, init } = call();
+    expect(url).toBe('https://api.github.com/users/octocat');
+    expect(init.redirect).toBe('error');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it.each(['a', 'A1', 'a-b-c', 'x'.repeat(39)])('accepts the login %s', async (login) => {
+    fetchMock.mockReturnValue(reply({ id: 1, login }));
+    expect(await lookupGithubLogin(login)).toEqual({ id: '1', login });
+  });
+
+  it.each([
+    '',
+    ' ',
+    '../user',
+    'a/b',
+    'a?b=1',
+    'a#b',
+    'octo cat',
+    '-leading',
+    'trailing-',
+    'a--b',
+    'x'.repeat(40),
+    'caf\u00e9',
+    'a%2Fb',
+  ])('never makes a request for the login %j', async (login) => {
+    expect(await lookupGithubLogin(login)).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('gives up quietly when GitHub does not know the login or fails', async () => {
+    fetchMock.mockReturnValue(reply({ message: 'Not Found' }, 404));
+    expect(await lookupGithubLogin('nobody')).toBeUndefined();
+    fetchMock.mockImplementation(() => Promise.reject(new Error('boom')));
+    expect(await lookupGithubLogin('nobody')).toBeUndefined();
   });
 });

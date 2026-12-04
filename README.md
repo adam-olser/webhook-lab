@@ -38,7 +38,7 @@ pnpm test:all
 docker compose --profile app up --build -d       # the whole stack in containers
 pnpm exec tsx tests/e2e/smoke.ts                 # black-box smoke test against it
 pnpm --filter @webhook-lab/db perf               # 1M-row query plans (docs/perf/phase-7.md)
-pnpm --filter @webhook-lab/api create-key you@example.com   # another API key
+pnpm --filter @webhook-lab/api create-key you@example.com   # another API key for an existing user (--new-user creates one)
 ```
 
 If Testcontainers cannot find Docker (for example Rancher Desktop with another docker context active):
