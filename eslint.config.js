@@ -86,7 +86,8 @@ export default defineConfig(
   {
     // Rule 16: outbound HTTP only through apps/worker/src/http.
     files: ['**/*.ts'],
-    ignores: ['apps/worker/src/http/**', '**/*.test.ts'],
+    // The one other file is the GitHub login client: two constant hosts, no redirects (ADR 15).
+    ignores: ['apps/worker/src/http/**', 'apps/api/src/github.ts', '**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

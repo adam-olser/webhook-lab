@@ -10,10 +10,12 @@ import { createApiMetrics, type ApiMetrics } from './metrics';
 import { buildOpenApi, registerRoutes } from './route';
 import { apiKeyRoutes } from './routes/api-keys';
 import { authConfigRoute, registerLogout, sessionRoutes, type LoginOptions } from './routes/auth';
+import { registerGithubAuth } from './routes/github-auth';
 import { inspectionRoutes } from './routes/inspection';
 import { managementRoutes } from './routes/management';
 import { publicRoutes } from './routes/public';
 import { registerErrorHandler } from './error-handler';
+import type { GithubPort } from './github';
 import { registerIngest } from './ingest';
 import { registerWeb } from './web';
 
@@ -33,6 +35,8 @@ export interface AppDeps {
   readonly trustProxy?: boolean;
   /** The site's own url. Without it browser session cookies are not accepted at all. */
   readonly publicUrl?: string;
+  /** GitHub sign-in: the client (or a test double) and the OAuth app's id. Needs publicUrl. */
+  readonly github?: { readonly port: GithubPort; readonly clientId: string };
   /** What the sign-in screen may offer. Defaults to the paste-a-key login only. */
   readonly login?: LoginOptions;
   /** Milliseconds since the epoch. Tests set it; production uses the real clock. */
@@ -61,6 +65,7 @@ export function buildApp({
   webRoot,
   trustProxy = false,
   publicUrl,
+  github,
   login = { github: false, keyLogin: true },
   clock = Date.now,
 }: AppDeps): FastifyInstance {
@@ -137,6 +142,15 @@ export function buildApp({
       timeWindow: '1 minute',
     });
     registerLogout(app, { pool, publicUrl });
+    if (github !== undefined && publicUrl !== undefined)
+      registerGithubAuth(app, {
+        pool,
+        github: github.port,
+        clientId: github.clientId,
+        publicUrl,
+        metrics,
+        clock,
+      });
     const openapi = buildOpenApi([...routes, ...publicList, ...authPublic]);
     app.get('/api/v1/openapi.json', () => openapi);
 
