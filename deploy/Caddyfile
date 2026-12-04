@@ -1,0 +1,6 @@
+# DOMAIN is the public host name (certificates are issued for it automatically), or
+# `http://localhost` to test without TLS.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:3000
+}

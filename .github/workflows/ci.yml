@@ -23,6 +23,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm knip
       - run: pnpm --filter @webhook-lab/web build
+      - run: docker compose --env-file deploy/production.env.example -f deploy/compose.prod.yml config -q
 
   architecture:
     runs-on: ubuntu-latest
