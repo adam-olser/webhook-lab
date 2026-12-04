@@ -2,3 +2,6 @@
 # Backup at 03:17 UTC daily; keepalive 5 minutes at the start of every hour.
 17 3 * * * ubuntu /opt/webhook-lab/backup.sh >> /var/log/webhook-lab-backup.log 2>&1
 0 * * * * ubuntu /opt/webhook-lab/keepalive.sh
+# Google Cloud VM: keep the DuckDNS name on the VM's current IP (needs DUCKDNS_DOMAIN and DUCKDNS_TOKEN in .env).
+# The keepalive above is only for Oracle: drop it on Google Cloud.
+*/5 * * * * ubuntu /opt/webhook-lab/duckdns.sh >> /var/log/webhook-lab-duckdns.log 2>&1
