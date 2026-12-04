@@ -1,0 +1,101 @@
+# Deploying to a free VM
+
+One Oracle Cloud Always Free ARM VM runs everything with `deploy/compose.prod.yml`: Caddy (HTTPS), api, worker, Postgres 18, Redis 8. Why this and not a platform: [ADR 14](decisions/0014-free-single-vm-hosting.md). Cost: $0. The price is that you operate it, and Oracle can change or reclaim the free tier (see [Risks](#risks)).
+
+```
+GitHub (push to main) -> ci -> deploy workflow: build arm64 images -> ghcr.io -> ssh -> deploy.sh -> smoke test
+                                                                                   |
+ Internet :443 -> Caddy -> api :3000 (serves the dashboard too)                    v
+                           worker, Postgres, Redis stay on the internal network    rollback on failure
+ cron: backup.sh (age + rclone -> R2), keepalive.sh
+```
+
+## One-off setup
+
+Needed: an Oracle Cloud account (a credit card is requested for verification), a free DuckDNS name (or a domain of your own), a Cloudflare account for R2 backups (free 10 GB), a machine to generate keys on.
+
+### 1. The VM
+
+1. Create an instance: Ubuntu 24.04 (aarch64), shape `VM.Standard.A1.Flex`, 2 OCPU and 12 GB (the current Always Free ceiling; check [Oracle's page](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm), the limits were halved in 2026). "Out of capacity" is common: retry later or try another availability domain.
+2. In the subnet's security list allow ingress TCP 80 and 443 from anywhere, and 22 from your own address only.
+3. Oracle's Ubuntu images also carry host firewall rules that block 80/443. If the site does not answer once the security list is open, add them:
+   ```bash
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+4. Install Docker and the backup tools, and create the app directory:
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker ubuntu          # log out and in again; docker group is root-equivalent
+   sudo apt-get install -y age rclone unattended-upgrades
+   sudo install -d -o ubuntu -g ubuntu /opt/webhook-lab
+   ```
+
+### 2. DNS
+
+Create `<name>.duckdns.org` pointing at the VM's public IP. Caddy gets the certificate itself on first start (port 80 must be reachable).
+
+### 3. Secrets on the server
+
+In `/opt/webhook-lab`, `.env` from [production.env.example](../deploy/production.env.example):
+
+```bash
+openssl rand -hex 24      # POSTGRES_PASSWORD
+openssl rand -hex 32      # API_KEY_HASH_SECRET
+openssl rand -base64 32   # ENCRYPTION_KEY: losing it makes every stored signing secret unreadable
+chmod 600 .env
+```
+
+Set `DOMAIN`, `IMAGE_PREFIX=ghcr.io/adam-olser/webhook-lab` and leave `TAG=latest`. Keep a copy of `ENCRYPTION_KEY` and `API_KEY_HASH_SECRET` in a password manager: the database backup is useless without them.
+
+### 4. GitHub
+
+1. **Images.** Every push to `main` that passes CI publishes them (the `publish` job needs no setup), so they exist before the server does. The repository is private, so the packages are private: for each of `webhook-lab-api` and `webhook-lab-worker` open Package settings and change visibility to public (the images contain no secrets). Otherwise run `docker login ghcr.io` on the VM with a read-only token.
+2. **Deploy key.** `ssh-keygen -t ed25519 -f deploy_key -N ''`; append `deploy_key.pub` to `~/.ssh/authorized_keys` on the VM.
+3. **Host key.** `ssh-keyscan -t ed25519 <host>` gives the line for `DEPLOY_KNOWN_HOSTS`. Compare its fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run on the VM, so you pin the real key.
+4. **Environment** `production` (Settings, Environments), secrets: `DEPLOY_HOST`, `DEPLOY_USER` (`ubuntu`), `DEPLOY_SSH_KEY` (contents of `deploy_key`), `DEPLOY_KNOWN_HOSTS`. Optionally add yourself as a required reviewer.
+5. **Repository variables:** `PUBLIC_URL` (`https://<name>.duckdns.org`) and finally `DEPLOY_ENABLED=true`.
+6. Run the **deploy** workflow from the Actions tab (leave `tag` empty). It copies the compose file, Caddyfile and scripts, runs migrations, starts the stack, and smoke tests the public URL.
+
+### 5. First use
+
+```bash
+cd /opt/webhook-lab
+docker compose --env-file .env -f compose.prod.yml exec api sh -c \
+  'cd /app/apps/api && ./node_modules/.bin/tsx src/scripts/create-api-key.ts you@example.com'
+```
+
+Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `docker compose --env-file .env -f compose.prod.yml up -d`.
+
+### 6. Backups
+
+```bash
+age-keygen -o age-identity.txt        # on YOUR machine; keep this file safe and off the server
+cp backup.env.example backup.env     # in /opt/webhook-lab: paste the public key and the R2 credentials, chmod 600
+./backup.sh                           # run once by hand and look at the bucket
+sudo cp cron.example /etc/cron.d/webhook-lab
+```
+
+(The deploy workflow copies `backup.env.example` and `cron.example` next to the scripts, so run this after the first deploy. Edit the user in `cron.example` if yours is not `ubuntu`.) Practise a restore before you need one, on a spare machine or a scratch database: `rclone copyto "$BACKUP_REMOTE/<name>" b.dump.age`, then `CONFIRM=yes ./restore.sh b.dump.age age-identity.txt`. CI proves the scripts work against Postgres 18 on every change; it cannot prove your R2 credentials or your key custody.
+
+## Day to day
+
+| Task | How |
+| --- | --- |
+| Deploy | Merge to `main`. CI passes, then images are built and shipped. |
+| Roll back | Run the **deploy** workflow with `tag` set to an older commit sha. Automatic if a deploy does not come up healthy or fails the smoke test. |
+| Logs | `docker compose --env-file .env -f compose.prod.yml logs -f api worker` (kept to 3 x 10 MB per container). |
+| Which version | `cat /opt/webhook-lab/.deployed-tag` |
+| Migrations | Run on every deploy before the api starts. They are forward-only, so a rollback runs old code on the new schema: write migrations as expand/contract. |
+
+## If the VM is lost
+
+Oracle can stop or reclaim a free instance. Recovery is this document again on a new VM: repeat setup steps 1 to 4 (same `.env` values, especially `ENCRYPTION_KEY`), start Postgres only (`docker compose ... up -d postgres`), restore the latest backup, then run the deploy workflow. Expect the api to need a new IP in DNS.
+
+## Risks
+
+- **Oracle's free tier is not a contract.** Limits changed in 2026 and instances above them were stopped. The keepalive cron exists because an instance with 95th-percentile CPU under 20% for 7 days is treated as idle; delete it if you move to a paid account.
+- **One server, one copy of the data.** Backups go to a different provider (R2) and are encrypted before they leave the VM; the private key is only useful to whoever holds it, so keep it.
+- **Trust in the proxy.** `TRUST_PROXY=true` is only safe because nothing but Caddy can reach the api. Do not publish port 3000.
+- **Not covered by CI:** real certificate issuance, the SSH transport, R2 credentials, cron on the VM. The first deploy is the test for those.
