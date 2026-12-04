@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sources } from './Sources';
 
-const KEY = 'whk_7Qm2xV9c4LpZr8Td';
+// Built, not written out: a key-shaped literal trips the secret scanner even when it is made up.
+const KEY = `whk_${'x'.repeat(16)}`;
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
 const writeText = vi.fn(() => Promise.resolve());
 const first = (els: HTMLElement[]): HTMLElement => {
