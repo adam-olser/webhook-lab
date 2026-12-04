@@ -130,7 +130,7 @@ Versioning: no release tooling. Tag `v0.<phase>.0` when a phase is done.
 | 16 | All outbound HTTP goes through the SSRF-safe sender in `apps/worker/src/http`. `undici`, global `fetch`, `node:http`, `node:https` are banned elsewhere (tests excepted). | ESLint `no-restricted-imports`/globals |
 | 17 | `process.env` is read only in `core/shared/config` (one Zod schema, parsed once at startup, process exits on failure). | ESLint `no-restricted-properties` |
 | 18 | Secrets use the `Secret` type, are decrypted at the point of use, and compared with `crypto.timingSafeEqual` through one helper. | type tests + review |
-| 19 | One central Pino `redact` list. Never log request or response bodies, `Authorization`, signature headers, secrets, or the ingest key (redact it in URLs). Header storage is allowlist-only. | route tests (test 13) |
+| 19 | One central Pino `redact` list. Never log request or response bodies, `Authorization`, `Cookie` and `Set-Cookie`, signature headers, secrets, session tokens, or the ingest key (redact it in URLs). Header storage is allowlist-only. | route tests (test 13) |
 | 20 | Timeouts on every outbound call and every queue/DB wait that can hang. Batch sizes are bounded (no `Promise.all` over a user-sized list). | review |
 | **API** | | |
 | 21 | Every route has input and output schemas (Zod → OpenAPI), uses the shared error shape, and is under `/api/v1`. Secrets are returned once, at creation. | OpenAPI snapshot, route tests |

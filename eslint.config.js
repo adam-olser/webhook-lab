@@ -119,6 +119,7 @@ export default defineConfig(
       'packages/db/src/sql/**',
       'packages/db/src/perf/**',
       'packages/db/src/testing/**',
+      'apps/api/src/testing/**',
       '**/*.test.ts',
       '**/*.int.test.ts',
       'apps/api/src/scripts/**',

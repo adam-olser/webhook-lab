@@ -18,6 +18,8 @@ const app = buildApp({
   publicSourceIds: config.PUBLIC_SOURCE_IDS,
   ...(config.WEB_DIST_DIR === undefined ? {} : { webRoot: config.WEB_DIST_DIR }),
   trustProxy: config.TRUST_PROXY,
+  ...(config.PUBLIC_URL === undefined ? {} : { publicUrl: config.PUBLIC_URL }),
+  login: { github: config.GITHUB_CLIENT_ID !== undefined, keyLogin: config.ALLOW_KEY_LOGIN },
   encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
   apiKeyPepper: config.API_KEY_HASH_SECRET,
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Secret } from './crypto';
 import { sourceIdSchema } from './ids';
 
 const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
@@ -42,7 +43,32 @@ const schema = z
           .filter((v) => v !== ''),
       )
       .pipe(z.array(sourceIdSchema)),
+    /** The OAuth app that signs the operator in. All-or-none with the secret and the public url. */
+    GITHUB_CLIENT_ID: z.string().min(1).optional(),
+    GITHUB_CLIENT_SECRET: z
+      .string()
+      .min(1)
+      .transform((v) => new Secret(v))
+      .optional(),
+    /** The site's own url: the OAuth callback is built from it and it is the one Origin accepted. */
+    PUBLIC_URL: z.url().optional(),
+    /** Whether the dashboard still offers "paste an API key". Switch off once GitHub login works. */
+    ALLOW_KEY_LOGIN: bool.default(true),
   })
+  .refine((c) => (c.GITHUB_CLIENT_ID === undefined) === (c.GITHUB_CLIENT_SECRET === undefined), {
+    path: ['GITHUB_CLIENT_SECRET'],
+    error: 'GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be set together',
+  })
+  .refine((c) => c.GITHUB_CLIENT_ID === undefined || c.PUBLIC_URL !== undefined, {
+    path: ['PUBLIC_URL'],
+    error: 'PUBLIC_URL is required when GitHub login is configured',
+  })
+  .refine(
+    (c) =>
+      !(c.NODE_ENV === 'production' && c.PUBLIC_URL !== undefined) ||
+      new URL(c.PUBLIC_URL).protocol === 'https:',
+    { path: ['PUBLIC_URL'], error: 'PUBLIC_URL must be https in production' },
+  )
   .refine((c) => !(c.NODE_ENV === 'production' && c.ALLOW_PRIVATE_DESTINATIONS), {
     path: ['ALLOW_PRIVATE_DESTINATIONS'],
     error: 'ALLOW_PRIVATE_DESTINATIONS is refused when NODE_ENV=production',

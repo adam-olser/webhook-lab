@@ -8,6 +8,9 @@ const base = {
   ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
 };
 
+const without = (o: Record<string, string>, key: string) =>
+  Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+
 describe('loadConfig', () => {
   it('applies the documented defaults', () => {
     const c = loadConfig(base);
@@ -50,5 +53,51 @@ describe('loadConfig', () => {
     expect(
       loadConfig({ ...base, ALLOW_PRIVATE_DESTINATIONS: 'true' }).ALLOW_PRIVATE_DESTINATIONS,
     ).toBe(true);
+  });
+
+  describe('dashboard login settings', () => {
+    const github = {
+      GITHUB_CLIENT_ID: 'Iv1.0123456789abcdef',
+      GITHUB_CLIENT_SECRET: 's3cr3t'.repeat(7),
+      PUBLIC_URL: 'https://lab.example.org',
+    };
+
+    it('are off by default and keep the paste-a-key login', () => {
+      const c = loadConfig(base);
+      expect(c.GITHUB_CLIENT_ID).toBeUndefined();
+      expect(c.GITHUB_CLIENT_SECRET).toBeUndefined();
+      expect(c.PUBLIC_URL).toBeUndefined();
+      expect(c.ALLOW_KEY_LOGIN).toBe(true);
+    });
+
+    it('turn on with the id, the secret and the public url, and the secret never prints', () => {
+      const c = loadConfig({ ...base, ...github });
+      expect(c.GITHUB_CLIENT_ID).toBe(github.GITHUB_CLIENT_ID);
+      expect(c.GITHUB_CLIENT_SECRET?.reveal()).toBe(github.GITHUB_CLIENT_SECRET);
+      expect(String(c.GITHUB_CLIENT_SECRET)).toBe('[redacted]');
+      expect(JSON.stringify(c)).not.toContain(github.GITHUB_CLIENT_SECRET);
+    });
+
+    it('refuse the client id without the secret, and the secret without the id', () => {
+      expect(() => loadConfig({ ...base, ...without(github, 'GITHUB_CLIENT_SECRET') })).toThrow();
+      expect(() => loadConfig({ ...base, ...without(github, 'GITHUB_CLIENT_ID') })).toThrow();
+    });
+
+    it('refuse GitHub login without a public url, because the callback and Origin need it', () => {
+      expect(() => loadConfig({ ...base, ...without(github, 'PUBLIC_URL') })).toThrow(/PUBLIC_URL/);
+    });
+
+    it('require https for the public url in production, but not in development', () => {
+      const http = { ...github, PUBLIC_URL: 'http://localhost:5173' };
+      expect(() => loadConfig({ ...base, ...http, NODE_ENV: 'production' })).toThrow(/https/);
+      expect(loadConfig({ ...base, ...http, NODE_ENV: 'development' }).PUBLIC_URL).toBe(
+        'http://localhost:5173',
+      );
+    });
+
+    it('read ALLOW_KEY_LOGIN, which can be switched off once GitHub login works', () => {
+      expect(loadConfig({ ...base, ALLOW_KEY_LOGIN: 'false' }).ALLOW_KEY_LOGIN).toBe(false);
+      expect(() => loadConfig({ ...base, ALLOW_KEY_LOGIN: 'nope' })).toThrow();
+    });
   });
 });
