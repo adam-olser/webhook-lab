@@ -108,10 +108,10 @@ describe('Showcase', () => {
       expect(screen.getByText(step)).toBeTruthy();
   });
 
-  it('shows the live indicator and a way to the admin page', async () => {
+  it('shows the live indicator and a way to sign in', async () => {
     renderIt();
     expect(await screen.findByText('Live, every 3 s')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('#/admin');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/events');
   });
 
   it('breaks deliveries down by status, every status listed', async () => {

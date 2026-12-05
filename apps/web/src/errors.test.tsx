@@ -12,13 +12,13 @@ const reply = (status: number, code: string) =>
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
-  window.location.hash = '';
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
 const renderAdmin = () => {
   sessionStorage.setItem('webhook-lab-api-key', 'whk_old');
-  window.location.hash = '#/admin';
+  window.history.replaceState(null, '', '/events');
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -50,7 +50,7 @@ describe('a failed load', () => {
 describe('polling after a failure', () => {
   const renderWithRealConfig = () => {
     sessionStorage.setItem('webhook-lab-api-key', 'whk_nope');
-    window.location.hash = '#/admin';
+    window.history.replaceState(null, '', '/events');
     render(
       <QueryClientProvider client={createQueryClient()}>
         <App />

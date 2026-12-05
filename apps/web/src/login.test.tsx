@@ -6,13 +6,13 @@ import { App } from './App';
 
 afterEach(() => {
   cleanup();
-  window.location.hash = '';
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
 describe('sign in', () => {
   it('explains where a key comes from and keeps the way back to the showcase', async () => {
-    window.location.hash = '#/admin';
+    window.history.replaceState(null, '', '/events');
     render(
       <QueryClientProvider client={new QueryClient()}>
         <App />
@@ -24,6 +24,6 @@ describe('sign in', () => {
     expect(screen.getByText(/this browser tab/)).toBeTruthy();
     expect(
       screen.getByRole('link', { name: /View the public showcase/ }).getAttribute('href'),
-    ).toBe('#/showcase');
+    ).toBe('/');
   });
 });

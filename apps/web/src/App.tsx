@@ -3,44 +3,25 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { Access } from './Access';
 import { api, getKey, setKey } from './api';
-import { forgetSignedIn, hasSignedInBefore, useAuth } from './auth';
+import { forgetSignedIn, useAuth } from './auth';
 import { Deliveries } from './Deliveries';
 import { Endpoints } from './Endpoints';
 import { Events } from './Events';
 import { SignOutContext } from './session';
-import { AdminShell, type Page } from './Shell';
+import { Link, navigate, useRoute } from './navigation';
+import { routeHref } from './router';
+import { AdminShell } from './Shell';
 import { Showcase } from './Showcase';
 import { LOGIN_NOTICE, SignIn } from './SignIn';
 import { Sources } from './Sources';
 import { StatsBar } from './StatsBar';
 import { Skeleton } from './ui';
 
-/**
- * `#/admin` is the dashboard. Anyone with a stored key, a browser that signed in before, or one that
- * GitHub just sent back with a sign-in result lands there; everyone else sees the showcase.
- */
-function useAdminRoute(known: boolean, returning: boolean): boolean {
-  const [hash, setHash] = useState(window.location.hash);
-  useEffect(() => {
-    const on = () => {
-      setHash(window.location.hash);
-    };
-    window.addEventListener('hashchange', on);
-    return () => {
-      window.removeEventListener('hashchange', on);
-    };
-  }, []);
-  if (hash === '#/admin') return true;
-  if (hash === '#/showcase') return false;
-  return known || returning;
-}
-
 /** The result GitHub's redirect left in the address (`/?login=denied`), read once and then removed. */
 function useLoginResult(): string | undefined {
   const [result] = useState(() => new URLSearchParams(window.location.search).get('login'));
   useEffect(() => {
-    if (result !== null)
-      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    if (result !== null) window.history.replaceState(null, '', window.location.pathname);
   }, [result]);
   return result ?? undefined;
 }
@@ -49,12 +30,13 @@ export function App() {
   const client = useQueryClient();
   const [key, setKeyState] = useState(getKey());
   const result = useLoginResult();
-  const admin = useAdminRoute(key !== '' || hasSignedInBefore(), result !== undefined);
-  const auth = useAuth({ key, admin });
-  const [tab, setTab] = useState<Page>('Events');
+  const route = useRoute();
+  const auth = useAuth({ key, admin: route.name === 'app' });
   const [status, setStatus] = useState<string | undefined>();
 
-  if (!admin) return <Showcase />;
+  if (route.name === 'showcase') return <Showcase />;
+  if (route.name === 'not-found') return <NotFound />;
+  const tab = route.page;
   if (auth.status === 'loading')
     return (
       <div className="wrap">
@@ -97,7 +79,6 @@ export function App() {
     >
       <AdminShell
         page={tab}
-        onPage={setTab}
         onSignOut={() => {
           void signOut();
         }}
@@ -107,7 +88,7 @@ export function App() {
           active={tab === 'Deliveries' ? status : undefined}
           onPick={(s) => {
             setStatus(s);
-            if (s !== undefined) setTab('Deliveries');
+            if (s !== undefined) navigate(routeHref({ name: 'app', page: 'Deliveries' }));
           }}
         />
         {tab === 'Events' && <Events />}
@@ -117,5 +98,17 @@ export function App() {
         {tab === 'Access' && <Access />}
       </AdminShell>
     </SignOutContext.Provider>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="wrap">
+      <h1>Page not found</h1>
+      <p className="muted">
+        There is nothing at this address. <Link href="/">Public page</Link> or{' '}
+        <Link href="/events">dashboard</Link>.
+      </p>
+    </div>
   );
 }

@@ -20,9 +20,9 @@ const COOKIE = { path: '/', httpOnly: true, secure: true, sameSite: 'lax' } as c
 const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize';
 const CALLBACK_PATH = '/api/v1/auth/github/callback';
 // Fixed targets: a login result never carries a user-supplied address, so there is no open redirect.
-const AFTER_LOGIN = '/#/admin';
-const DENIED = '/?login=denied';
-const FAILED = '/?login=failed';
+const AFTER_LOGIN = '/events';
+const DENIED = '/events?login=denied';
+const FAILED = '/events?login=failed';
 
 type Result = 'ok' | 'state_mismatch' | 'not_allowed' | 'github_error';
 

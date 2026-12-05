@@ -18,4 +18,35 @@ export function registerWeb(app: FastifyInstance, root: string): void {
       );
     },
   });
+  // The dashboard's addresses (/events, /sources/..., /settings/access) are answered by the app
+  // itself, so a refresh or a shared link works. Unknown ones show the app's own "not found".
+  app.setNotFoundHandler((req, reply) =>
+    isAppAddress(req.method, req.url, req.headers.accept)
+      ? reply.code(200).sendFile('index.html')
+      : reply.code(404).send({
+          message: `Route ${req.method}:${req.url} not found`,
+          error: 'Not Found',
+          statusCode: 404,
+        }),
+  );
+}
+
+/** Not the app: the API, the demo receiver, assets and the docs have their own 404s. */
+const OTHER = ['/api', '/hooks', '/assets', '/docs'];
+
+/** A page load in a browser, outside everything above and not asking for a file. */
+function isAppAddress(method: string, url: string, accept: string | undefined): boolean {
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  const path = url.split('?')[0] ?? '';
+  if (OTHER.some((p) => path === p || path.startsWith(`${p}/`))) return false;
+  if (
+    (
+      path
+        .split('/')
+        .filter((s) => s !== '')
+        .at(-1) ?? ''
+    ).includes('.')
+  )
+    return false;
+  return accept === undefined || accept.includes('text/html') || accept.includes('*/*');
 }

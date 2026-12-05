@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
+import { Link } from './navigation';
+import { PAGES, routeHref, type Page } from './router';
 import { Logo } from './ui';
-
-const PAGES = ['Events', 'Deliveries', 'Sources', 'Endpoints', 'Access'] as const;
-export type Page = (typeof PAGES)[number];
 
 const ABOUT: Record<Page, string> = {
   Events: 'Everything your sources have received, newest first.',
@@ -27,13 +26,11 @@ const ICON: Record<Page, string> = {
 /** Left rail on wide screens, a top bar on narrow ones. One page title and one line about it. */
 export function AdminShell({
   page,
-  onPage,
   onSignOut,
   account,
   children,
 }: {
   page: Page;
-  onPage: (p: Page) => void;
   onSignOut: () => void;
   /** Who is signed in, when the server told us. */
   account?: string | undefined;
@@ -48,13 +45,11 @@ export function AdminShell({
         </div>
         <div className="rail-nav">
           {PAGES.map((p) => (
-            <button
+            <Link
               key={p}
               className="rail-item"
-              aria-current={p === page ? 'page' : undefined}
-              onClick={() => {
-                onPage(p);
-              }}
+              href={routeHref({ name: 'app', page: p })}
+              current={p === page}
             >
               <svg
                 width="18"
@@ -70,7 +65,7 @@ export function AdminShell({
                 <path d={ICON[p]} />
               </svg>
               {p}
-            </button>
+            </Link>
           ))}
         </div>
         <div className="rail-foot">
@@ -79,9 +74,9 @@ export function AdminShell({
             <span className="dot" /> Live, every 3 s
           </span>
           <div className="row-flex">
-            <a className="btn small" href="#/showcase">
+            <Link className="btn small" href="/">
               Public page
-            </a>
+            </Link>
             <button className="btn small" onClick={onSignOut}>
               Sign out
             </button>

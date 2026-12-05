@@ -1,6 +1,6 @@
 # 15. Dashboard login with GitHub and session cookies
 
-Status: accepted
+Status: accepted (amended 2026-12-05: the dashboard moved from `/#/admin` to real paths, `/events` first, and failed sign-ins land on `/events?login=denied` or `/events?login=failed`)
 
 ## Context
 
@@ -91,13 +91,13 @@ Browser                         API                                GitHub
   |                               | look up identity (github, id) -> user_id; none? 403, log result only
   |                               | (a login never creates a user or a link)
   |                               | create session, set __Host-session cookie
-  |<---- 302 to /#/admin
+  |<---- 302 to /events
 ```
 
 - `state` is 32 random bytes, bound to the short-lived httpOnly `__Host-oauth` cookie, compared in constant time and deleted on use. This defends against login CSRF (an attacker making your browser sign in as them).
 - **PKCE (S256) is used.** GitHub added PKCE for OAuth apps on github.com in July 2025 and recommends it; it accepts `S256` only and does not require it. The server generates a random `code_verifier`, sends its SHA-256 as `code_challenge`, and sends the verifier when exchanging the code, so a stolen authorization code is useless on its own. `state` stays regardless: it defends the login against CSRF, PKCE defends the code.
 - A new session is created on every login (no session fixation). Any previous session cookie is replaced.
-- The redirect target after login is fixed (`/#/admin`), never taken from a query parameter, so there is no open redirect.
+- The redirect target after login is fixed (`/events`), never taken from a query parameter, so there is no open redirect.
 - Failure of any step answers a generic error page and logs only the result and reason code (`state_mismatch`, `not_allowed`, `github_error`), never the code, state, token, login name or id.
 
 ### Identities
