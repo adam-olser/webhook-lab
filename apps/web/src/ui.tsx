@@ -59,6 +59,25 @@ export function StatusGlyph({ status }: { status: string }) {
             strokeLinecap="round"
           />
         </>
+      ) : status === 'recovered' ? (
+        <>
+          <circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path
+            d="M4.2 7a2.8 2.8 0 0 1 4.9-1.8M9.8 7a2.8 2.8 0 0 1-4.9 1.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M9.4 3.4v2h-2M4.6 10.6v-2h2"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
       ) : status === 'cancelled' ? (
         <>
           <circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
@@ -68,6 +87,32 @@ export function StatusGlyph({ status }: { status: string }) {
         <circle cx="7" cy="7" r="3" fill="currentColor" />
       )}
     </svg>
+  );
+}
+
+/** What became of an event. Delivered is the success look, retrying the in-flight look. */
+const RESULT_LOOK = {
+  delivered: 'succeeded',
+  recovered: 'recovered',
+  pending: 'processing',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  none: 'idle',
+} as const;
+
+export function ResultBadge({
+  result,
+  children,
+}: {
+  result: keyof typeof RESULT_LOOK;
+  children: ReactNode;
+}) {
+  const look = RESULT_LOOK[result];
+  return (
+    <span className={`badge ${look}`}>
+      <StatusGlyph status={look} />
+      {children}
+    </span>
   );
 }
 
