@@ -6,8 +6,8 @@ import { NOW, useAuthHarness } from './testing/auth-harness';
 const h = useAuthHarness();
 const KEY = Buffer.alloc(32, 1); // the harness's encryption key
 const BODY = Buffer.from('{"type":"qr.generated"}');
-const STEADY = '00000001-0000-4000-8000-000000000000'; // never flaky
-const FLAKY = '00000005-0000-4000-8000-000000000000'; // flaky for its first two attempts
+const STEADY = '00000000-0000-4000-8000-000000000001'; // never flaky
+const FLAKY = '00000000-0000-4000-8000-000000000005'; // flaky for its first two attempts
 const nowSec = Math.floor(NOW / 1000);
 
 /** An endpoint with a known secret and a delivery with the given id, on its nth attempt. */

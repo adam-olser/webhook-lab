@@ -2,8 +2,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { decideDemoReceipt, isFlaky, FLAKY_ATTEMPTS } from './demo-receipt';
 
-const FLAKY = '00000005-0000-4000-8000-000000000000'; // 5 % 5 = 0
-const STEADY = '00000001-0000-4000-8000-000000000000';
+const FLAKY = '00000000-0000-4000-8000-000000000005'; // random tail: 5 % 5 = 0
+const STEADY = '00000000-0000-4000-8000-000000000001';
 const uuid = fc.uuid();
 
 describe('decideDemoReceipt', () => {
@@ -36,10 +36,25 @@ describe('decideDemoReceipt', () => {
         expect(decideDemoReceipt({ deliveryId, attempt, verified: true }).status).toBe(200);
       }),
     );
-    const ids = Array.from({ length: 2000 }, (_, i) => `${i.toString(16).padStart(8, '0')}-0000`);
+    const ids = Array.from(
+      { length: 2000 },
+      (_, i) => `00000000-0000-4000-8000-${i.toString(16).padStart(12, '0')}`,
+    );
     const share = ids.filter(isFlaky).length / ids.length;
     expect(share).toBeGreaterThan(0.15);
     expect(share).toBeLessThan(0.25);
+  });
+
+  it('does not let ids created in the same minute share one verdict (uuidv7 starts with a clock)', () => {
+    // Real delivery ids: the same leading timestamp bits, a random tail.
+    const burst = Array.from(
+      { length: 500 },
+      (_, i) =>
+        `01a24670-${(i * 7919).toString(16).padStart(4, '0')}-7000-8000-${(i * 104729).toString(16).padStart(12, '0')}`,
+    );
+    const share = burst.filter(isFlaky).length / burst.length;
+    expect(share).toBeGreaterThan(0.1);
+    expect(share).toBeLessThan(0.3);
   });
 
   it('decides the same way every time for the same delivery', () => {

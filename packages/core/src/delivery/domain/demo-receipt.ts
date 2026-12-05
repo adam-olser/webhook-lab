@@ -6,9 +6,13 @@
  */
 export const FLAKY_ATTEMPTS = 2;
 
-/** One in five, from the leading 32 bits of the id (a uuid is uniformly random there). */
+/**
+ * One in five, from the last 32 bits of the id. Not the first: delivery ids are UUIDv7, which
+ * begin with a clock, so ids created in the same minute would all get the same verdict. The tail
+ * is random in v7 and in v4.
+ */
 export function isFlaky(deliveryId: string): boolean {
-  return Number.parseInt(deliveryId.slice(0, 8), 16) % 5 === 0;
+  return Number.parseInt(deliveryId.slice(-8), 16) % 5 === 0;
 }
 
 export interface Receipt {
