@@ -96,7 +96,7 @@ cd /opt/webhook-lab
 
 `--new-user` is needed only the first time: it creates your user. Afterwards leave it off, so a mistyped email is refused instead of silently creating a second, empty user. The key is shown once; keep it in a password manager.
 
-Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo` answers `200` to any `POST` and never reads the body (a route in `deploy/Caddyfile`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `TAG=$(cat .deployed-tag) docker compose --env-file .env -f compose.prod.yml up -d`.
+Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo`. It verifies the delivery's signature with that endpoint's own secret and answers `200`, or `401` if the signature does not check out. About one delivery in five gets a `503` on its first two attempts, so retries and a recovery show up on the dashboard. It never logs or stores the body (`apps/api/src/demo-receiver.ts`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `TAG=$(cat .deployed-tag) docker compose --env-file .env -f compose.prod.yml up -d`.
 
 ### 5b. Sign in with GitHub (optional)
 

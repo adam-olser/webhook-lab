@@ -16,6 +16,7 @@ import { managementRoutes } from './routes/management';
 import { publicRoutes } from './routes/public';
 import { registerErrorHandler } from './error-handler';
 import type { GithubPort } from './github';
+import { registerDemoReceiver } from './demo-receiver';
 import { registerIngest } from './ingest';
 import { registerSecurityHeaders } from './security-headers';
 import { registerWeb } from './web';
@@ -175,6 +176,7 @@ export function buildApp({
     });
 
     registerIngest(app, { pool, queue, encryptionKey, config, metrics, limit: limits.ingest });
+    registerDemoReceiver(app, { pool, encryptionKey, clock, limit: limits.public ?? 120 });
   });
 
   return app;

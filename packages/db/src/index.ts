@@ -13,3 +13,4 @@ export * from './sql/public';
 export { encodeCursor, decodeCursor, type Page } from './sql/page';
 export { pingDatabase, type Queryable } from './sql/query';
 export { withTx } from './tx';
+export * from './sql/receipts';
