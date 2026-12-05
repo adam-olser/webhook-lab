@@ -1,4 +1,5 @@
-# Production stack for a single VM: `docker compose --env-file .env -f compose.prod.yml up -d`.
+# Production stack for a single VM: `TAG=$(cat .deployed-tag) docker compose --env-file .env -f compose.prod.yml up -d`.
+# Always set TAG: unset, it falls back to a local `latest` that the deploy never refreshes.
 # Only Caddy publishes ports (80, 443). Postgres, Redis, the api (:3000) and both metrics
 # ports stay on the internal network. That is also what makes TRUST_PROXY safe: nothing can
 # reach the api except through Caddy, so x-forwarded-for always comes from the proxy.

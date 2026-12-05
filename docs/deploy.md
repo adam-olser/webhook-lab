@@ -96,14 +96,14 @@ cd /opt/webhook-lab
 
 `--new-user` is needed only the first time: it creates your user. Afterwards leave it off, so a mistyped email is refused instead of silently creating a second, empty user. The key is shown once; keep it in a password manager.
 
-Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo` answers `200` to any `POST` and never reads the body (a route in `deploy/Caddyfile`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `docker compose --env-file .env -f compose.prod.yml up -d`.
+Open `https://<name>.duckdns.org/#/admin` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo` answers `200` to any `POST` and never reads the body (a route in `deploy/Caddyfile`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `TAG=$(cat .deployed-tag) docker compose --env-file .env -f compose.prod.yml up -d`.
 
 ### 5b. Sign in with GitHub (optional)
 
 Replaces pasting a key into the page. The design and the reasons are in [ADR 15](decisions/0015-dashboard-login-with-github-and-session-cookies.md); everything below is reversible by configuration alone.
 
 1. **Create the OAuth app** (GitHub, Settings, Developer settings, OAuth Apps, New). Homepage `https://<name>.duckdns.org`. Callback URL exactly `https://<name>.duckdns.org/api/v1/auth/github/callback`, and **turn wildcard redirect matching off**. Request no scopes. Generate a client secret.
-2. **Configure the server.** In `/opt/webhook-lab/.env` set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL=https://<name>.duckdns.org` (all three, or none), then `docker compose --env-file .env -f compose.prod.yml up -d`. Nobody can sign in yet: no GitHub account is linked.
+2. **Configure the server.** In `/opt/webhook-lab/.env` set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL=https://<name>.duckdns.org` (all three, or none), then `TAG=$(cat .deployed-tag) docker compose --env-file .env -f compose.prod.yml up -d`. Keep the `TAG=$(cat .deployed-tag)` prefix whenever you run compose by hand: without it compose starts the stale local `:latest` image, not the version the deploy installed. Nobody can sign in yet: no GitHub account is linked.
 3. **Link your account** (once, on the server). Find your numeric id (`https://api.github.com/users/<login>`, field `id`), then:
    ```bash
    ./link-github.sh <your-email> <github-numeric-id>
