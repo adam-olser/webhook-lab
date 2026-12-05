@@ -17,5 +17,6 @@ The path an event takes:
 - [Receiving deliveries](04-receiving-deliveries.md): what arrives at your endpoint and how to verify it.
 - [Retries and replays](05-retries-and-replays.md): the backoff, what counts as a failure, and replaying.
 - [Self-hosting](06-self-hosting.md): run your own.
+- [API reference](07-api-reference.md): every route, generated from the API's own OpenAPI document.
 
 The public page at [/](/) shows live aggregate activity of this instance: counts, statuses and timings, never payloads, URLs or credentials.

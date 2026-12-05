@@ -80,4 +80,11 @@ describe('the built docs', () => {
   it('does not use the dashboard bundle: the docs need no script at all', () => {
     for (const slug of slugs) expect(page(slug)).not.toMatch(/type="module"/);
   });
+
+  it('has the API reference, generated from the OpenAPI document, in the navigation of every page', () => {
+    const reference = page('api-reference');
+    expect(reference).toContain('<title>API reference · Webhook Lab docs</title>');
+    expect(reference).toContain('GET /api/v1/events');
+    for (const slug of slugs) expect(page(slug)).toContain('href="/docs/api-reference"');
+  });
 });

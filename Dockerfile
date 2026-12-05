@@ -10,6 +10,8 @@ WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
+# The API reference page is made from the API's own OpenAPI document.
+COPY apps/api/openapi.json ./apps/api/openapi.json
 RUN pnpm install --frozen-lockfile --filter "@webhook-lab/web..." && pnpm --filter @webhook-lab/web build
 FROM node:24-slim AS web-worker
 RUN mkdir -p /app/apps/web/dist
