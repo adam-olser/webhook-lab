@@ -18,6 +18,15 @@ export function registerWeb(app: FastifyInstance, root: string): void {
       );
     },
   });
+  // The docs are static pages built into /docs/<page>/index.html. Static serving answers the
+  // addresses with a trailing slash; these answer the ones without, which are the ones linked.
+  app.get('/docs', (_req, reply) => reply.sendFile('docs/index.html'));
+  app.get<{ Params: { page: string } }>('/docs/:page', (req, reply) => {
+    if (/^[a-z0-9-]+$/.test(req.params.page))
+      return reply.sendFile(`docs/${req.params.page}/index.html`);
+    reply.callNotFound();
+    return reply;
+  });
   // The dashboard's addresses (/events, /sources/..., /settings/access) are answered by the app
   // itself, so a refresh or a shared link works. Unknown ones show the app's own "not found".
   app.setNotFoundHandler((req, reply) =>

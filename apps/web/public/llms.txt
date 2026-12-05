@@ -2,6 +2,10 @@
 
 > A webhook relay. It receives events, fans each one out to its subscribed endpoints, signs and retries every delivery with backoff, and keeps every attempt on record. The public page and the data below show aggregate activity only: no payloads, URLs or credentials.
 
+## Documentation
+
+- [Docs](/docs): getting started, concepts, sending events, receiving and verifying deliveries, retries and replays, self-hosting
+
 ## Live data (JSON, no authentication)
 
 - [Overview](/api/v1/public/overview): source names, deliveries by status, events received, and p50 and p95 latency of successful attempts

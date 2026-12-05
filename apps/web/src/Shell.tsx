@@ -77,6 +77,10 @@ export function AdminShell({
             <Link className="btn small" href="/">
               Public page
             </Link>
+            {/* A page of its own, built apart from the app: a real page load, not a route. */}
+            <a className="btn small" href="/docs">
+              Docs
+            </a>
             <button className="btn small" onClick={onSignOut}>
               Sign out
             </button>
