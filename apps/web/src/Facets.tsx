@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { isResult, RESULT_LABEL, type Result, type Selection } from './explorer-model';
 
 const nf = new Intl.NumberFormat('en-US');
@@ -37,11 +38,12 @@ function Group({
   mono?: boolean;
   onToggle: (kind: FacetKind, value: string) => void;
 }) {
+  const heading = useId();
   const rows = withChosen(items, chosen);
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
-    <fieldset className="facet">
-      <legend>{title}</legend>
+    <div className="facet" role="group" aria-labelledby={heading}>
+      <h3 id={heading}>{title}</h3>
       {rows.length === 0 && <p className="muted">Nothing in this range.</p>}
       {rows.map((r) => (
         <label key={r.value} className="facet-row">
@@ -59,7 +61,7 @@ function Group({
           </span>
         </label>
       ))}
-    </fieldset>
+    </div>
   );
 }
 
