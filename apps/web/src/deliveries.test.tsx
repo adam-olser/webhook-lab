@@ -13,9 +13,17 @@ const endpoint = (id: string, name: string) => ({
   isActive: true,
   disabledReason: null,
 });
+const source = (id: string, name: string) => ({
+  id,
+  name,
+  ingestKey: 'k',
+  signed: false,
+  createdAt: '2026-01-01T12:00:00.000Z',
+});
 const delivery = (over: Record<string, unknown>) => ({
   id: 'd1',
   eventId: 'e1aaaaaa-1',
+  sourceId: 's1',
   endpointId: 'p1',
   status: 'succeeded',
   attemptCount: 1,
@@ -35,12 +43,18 @@ beforeEach(() => {
           items: [endpoint('p1', 'demo-receiver'), endpoint('p2', 'slack-relay')],
           nextCursor: null,
         });
+      if (url.includes('/sources'))
+        return json({
+          items: [source('s1', 'qr-studio'), source('s2', 'demo')],
+          nextCursor: null,
+        });
       if (url.includes('/attempts')) return json({ items: [] });
       return json({
         items: [
           delivery({ id: 'd1' }),
           delivery({
             id: 'd2',
+            sourceId: 's2',
             endpointId: 'p2',
             status: 'failed',
             attemptCount: 8,
@@ -48,6 +62,7 @@ beforeEach(() => {
           }),
           delivery({
             id: 'd3',
+            sourceId: 's2',
             endpointId: 'p2',
             status: 'pending',
             attemptCount: 2,
@@ -78,14 +93,40 @@ const fetched = () =>
   vi.mocked(fetch).mock.calls.map(([url]) => (typeof url === 'string' ? url : ''));
 
 describe('Deliveries', () => {
-  it('shows status, endpoint, event, attempts, next attempt and the last error', async () => {
+  it('shows status, source, endpoint, event, attempts, next attempt and the last error', async () => {
     renderIt();
     const table = within(await screen.findByRole('table'));
-    for (const heading of ['Status', 'Endpoint', 'Event', 'Attempts', 'Next attempt', 'Last error'])
+    for (const heading of [
+      'Status',
+      'Source',
+      'Endpoint',
+      'Event',
+      'Attempts',
+      'Next attempt',
+      'Last error',
+    ])
       expect(table.getByRole('columnheader', { name: heading })).toBeTruthy();
     expect(await table.findByText('exhausted')).toBeTruthy();
     expect(table.getByText('8/8')).toBeTruthy();
     expect(table.getAllByText('slack-relay').length).toBe(2);
+  });
+
+  it('names the source each delivery came from, next to the endpoint it went to', async () => {
+    renderIt();
+    const rows = within(await screen.findByRole('table'))
+      .getAllByRole('row')
+      .slice(1);
+    const [source, endpoint] = [1, 2];
+    const texts = rows.map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    );
+    expect(texts.map((t) => [t[source], t[endpoint]])).toEqual([
+      ['qr-studio', 'demo-receiver'],
+      ['demo', 'slack-relay'],
+      ['demo', 'slack-relay'],
+    ]);
   });
 
   it('offers a replay for finished deliveries only', async () => {

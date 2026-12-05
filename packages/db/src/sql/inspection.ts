@@ -21,6 +21,8 @@ export const eventDetailSchema = eventSchema.extend({
 export const deliverySchema = z.object({
   id: z.string(),
   eventId: z.string(),
+  /** The source the event came from; the endpoint is where it went. */
+  sourceId: z.string(),
   endpointId: z.string(),
   status: z.string(),
   attemptCount: z.number().int(),
@@ -43,6 +45,7 @@ export const attemptSchema = z.object({
 const EVENT_COLS = `id, source_id AS "sourceId", event_type AS "eventType",
   external_event_id AS "externalEventId", content_type AS "contentType", received_at AS "receivedAt"`;
 const DELIVERY_COLS = `id, event_id AS "eventId", endpoint_id AS "endpointId", status,
+  (SELECT e.source_id FROM events e WHERE e.id = deliveries.event_id) AS "sourceId",
   attempt_count AS "attemptCount", attempt_limit AS "attemptLimit",
   next_attempt_at AS "nextAttemptAt", last_error AS "lastError", created_at AS "createdAt"`;
 
