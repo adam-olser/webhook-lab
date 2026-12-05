@@ -50,25 +50,6 @@ const DELIVERY_COLS = `id, event_id AS "eventId", endpoint_id AS "endpointId", s
   next_attempt_at AS "nextAttemptAt", last_error AS "lastError", created_at AS "createdAt"`;
 
 /* ---------- inspection (read side) ---------- */
-export const listEvents = (
-  db: Queryable,
-  userId: string,
-  limit: number,
-  cursor?: string,
-  sourceId?: string,
-) =>
-  page(
-    db,
-    eventSchema,
-    EVENT_COLS,
-    'events',
-    'received_at',
-    `source_id IN (SELECT id FROM sources WHERE user_id = $1) AND ($2::uuid IS NULL OR source_id = $2)`,
-    [userId, sourceId ?? null],
-    limit,
-    cursor,
-    'receivedAt',
-  );
 export async function getEvent(db: Queryable, userId: string, id: string) {
   const [row] = await select(
     db,
