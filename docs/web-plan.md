@@ -1,6 +1,6 @@
 # Web plan: real URLs, a better showcase, onboarding and docs
 
-Status: in progress. Updated as each PR lands (the table in section 8).
+Status: done. All steps landed; see the table in section 8.
 
 ## 1. Decisions
 
@@ -84,13 +84,13 @@ OpenAPI document. Source in `apps/web/docs/*.md`, built to `dist/docs/<page>.htm
 
 | PR | What | Status |
 |---|---|---|
-| F1 | Router, flat addresses, server fallback, redirects, smoke check (#42) | in review |
-| R2 | State in the address: period, range, filters, event path, delivery status (#44, stacked on #42) | in review |
-| R3 | Deliveries takes a time range (API and page), so the period carries between Events and Deliveries | planned |
-| S1 | Showcase: say why attempts fail (repo is private, so no source link) | in review |
-| D1 | Docs build and the first pages | in review |
-| O1 | Checklist, Send test event, snippets | planned |
-| D2 | API reference page | planned |
+| F1 | Router, flat addresses, server fallback, redirects, smoke check (#42) | done |
+| R2 | State in the address: period, range, filters, event path, delivery status (#44, stacked on #42) | done |
+| R3 | Deliveries takes a time range (API and page), so the period carries between Events and Deliveries | done |
+| S1 | Showcase: say why attempts fail (repo is private, so no source link) | done |
+| D1 | Docs build and the first pages | done |
+| O1 | Checklist, Send test event, snippets | done |
+| D2 | API reference page | done |
 
 ## 9. Not doing
 
