@@ -1432,6 +1432,9 @@
                           "eventId": {
                             "type": "string"
                           },
+                          "sourceId": {
+                            "type": "string"
+                          },
                           "endpointId": {
                             "type": "string"
                           },
@@ -1467,6 +1470,7 @@
                         "required": [
                           "id",
                           "eventId",
+                          "sourceId",
                           "endpointId",
                           "status",
                           "attemptCount",
@@ -1581,6 +1585,9 @@
                           "eventId": {
                             "type": "string"
                           },
+                          "sourceId": {
+                            "type": "string"
+                          },
                           "endpointId": {
                             "type": "string"
                           },
@@ -1616,6 +1623,7 @@
                         "required": [
                           "id",
                           "eventId",
+                          "sourceId",
                           "endpointId",
                           "status",
                           "attemptCount",
@@ -1691,6 +1699,9 @@
                     "eventId": {
                       "type": "string"
                     },
+                    "sourceId": {
+                      "type": "string"
+                    },
                     "endpointId": {
                       "type": "string"
                     },
@@ -1726,6 +1737,7 @@
                   "required": [
                     "id",
                     "eventId",
+                    "sourceId",
                     "endpointId",
                     "status",
                     "attemptCount",
@@ -1908,6 +1920,9 @@
                     "eventId": {
                       "type": "string"
                     },
+                    "sourceId": {
+                      "type": "string"
+                    },
                     "endpointId": {
                       "type": "string"
                     },
@@ -1943,6 +1958,7 @@
                   "required": [
                     "id",
                     "eventId",
+                    "sourceId",
                     "endpointId",
                     "status",
                     "attemptCount",

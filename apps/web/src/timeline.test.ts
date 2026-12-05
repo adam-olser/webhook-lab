@@ -5,6 +5,7 @@ import { timelineSteps } from './timeline';
 const base: Delivery = {
   id: 'd1',
   eventId: 'e1',
+  sourceId: 's1',
   endpointId: 'p1',
   status: 'succeeded',
   attemptCount: 0,

@@ -39,6 +39,7 @@ export const eventDetail = event.extend({
 export const delivery = z.object({
   id: z.string(),
   eventId: z.string(),
+  sourceId: z.string(),
   endpointId: z.string(),
   status: z.string(),
   attemptCount: z.number(),

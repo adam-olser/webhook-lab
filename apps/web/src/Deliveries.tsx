@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react';
 import { api, delivery, page, type Delivery } from './api';
 import { Attempts } from './Attempts';
 import { useToast } from './toast';
-import { useEndpoints } from './lookups';
+import { useEndpoints, useSources } from './lookups';
 import { Badge, Empty, LoadError, Rel, short, Skeleton } from './ui';
 
 const deliveryPage = page(delivery);
@@ -23,7 +23,15 @@ export function useReplay() {
   });
 }
 
-function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, string> }) {
+function DeliveryTable({
+  rows,
+  names,
+  sourceNames,
+}: {
+  rows: Delivery[];
+  names: Map<string, string>;
+  sourceNames: Map<string, string>;
+}) {
   const [open, setOpen] = useState<string | undefined>();
   const replay = useReplay();
   return (
@@ -31,6 +39,7 @@ function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, s
       <thead>
         <tr>
           <th>Status</th>
+          <th>Source</th>
           <th>Endpoint</th>
           <th>Event</th>
           <th>Attempts</th>
@@ -51,6 +60,7 @@ function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, s
               <td>
                 <Badge status={d.status} />
               </td>
+              <td>{sourceNames.get(d.sourceId) ?? short(d.sourceId)}</td>
               <td>{names.get(d.endpointId) ?? short(d.endpointId)}</td>
               <td className="mono">{short(d.eventId)}</td>
               <td>
@@ -80,7 +90,7 @@ function DeliveryTable({ rows, names }: { rows: Delivery[]; names: Map<string, s
             </tr>
             {open === d.id && (
               <tr>
-                <td colSpan={7} className="detail">
+                <td colSpan={8} className="detail">
                   <div className="muted mono" style={{ marginBottom: 8 }}>
                     delivery {d.id} (also the webhook-id)
                   </div>
@@ -105,6 +115,7 @@ export function Deliveries({
   const [endpointId, setEndpointId] = useState('');
   const endpoints = useEndpoints();
   const names = endpoints.names;
+  const sourceNames = useSources().names;
   const q = useInfiniteQuery({
     queryKey: ['deliveries', status, endpointId],
     initialPageParam: undefined as string | undefined,
@@ -158,7 +169,7 @@ export function Deliveries({
       ) : rows.length === 0 ? (
         <Empty>No deliveries{status ? ` with status "${status}"` : ''}.</Empty>
       ) : (
-        <DeliveryTable rows={rows} names={names} />
+        <DeliveryTable rows={rows} names={names} sourceNames={sourceNames} />
       )}
       {q.hasNextPage && (
         <p>
