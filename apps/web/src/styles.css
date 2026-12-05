@@ -1071,19 +1071,30 @@ h3,
   min-width: 0;
 }
 .pane {
-  flex: 0 1 460px;
-  min-width: min(320px, 100%);
+  /* A side sheet, not a column: beside the list there is no room once the filters take theirs, and
+     wrapped below a long list it opened out of sight. It scrolls on its own and stays put. */
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(520px, 100vw);
+  overflow-y: auto;
   padding: 0 18px 18px;
   background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.35);
 }
 .pane-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0 -18px;
   padding: 14px 18px;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
 }
 .pane-head h2 {
@@ -1249,22 +1260,18 @@ button.chip:hover {
   display: grid;
   gap: 4px;
 }
-fieldset.facet {
-  margin: 0;
+.facet {
+  min-width: 0;
   padding: 10px 0;
-  border: 0;
   border-bottom: 1px solid var(--border);
 }
-fieldset.facet legend {
-  padding: 0;
-  margin-bottom: 6px;
+.facet h3 {
+  margin: 0 0 6px;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--subtle);
-  float: left;
-  width: 100%;
 }
 .facet-row {
   display: grid;
