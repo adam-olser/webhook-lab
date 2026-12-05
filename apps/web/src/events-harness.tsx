@@ -14,7 +14,7 @@ export const source = (id: string, name: string) => ({
   signed: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 });
-const row = (id: string, sourceId: string, eventType: string | null, over = {}) => ({
+export const row = (id: string, sourceId: string, eventType: string | null, over = {}) => ({
   id,
   sourceId,
   eventType,
@@ -114,7 +114,8 @@ export function useEventsHarness() {
     vi.mocked(fetch).mock.calls.map(([url]) => (typeof url === 'string' ? url : ''));
   const last = (path: string) =>
     fetched()
-      .filter((u) => u.includes(path))
+      // The "has this account ever received an event" probe is not the list.
+      .filter((u) => u.includes(path) && !/[?&]limit=1(&|$)/.test(u))
       .at(-1) ?? '';
   const at = <T,>(list: readonly T[], i: number): T => {
     const found = list[i];

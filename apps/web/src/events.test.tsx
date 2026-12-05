@@ -2,7 +2,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { json, source, S1, useEventsHarness } from './events-harness';
+import { json, source, S1, useEventsHarness, row } from './events-harness';
 
 const h = useEventsHarness();
 const { renderEvents, last, at, firstRowTexts, params } = h;
@@ -120,9 +120,15 @@ describe('Events explorer', () => {
     });
   });
 
-  const quiet = (sources: unknown[]) =>
+  const quiet = (sources: unknown[], everReceived: boolean) =>
     vi.mocked(fetch).mockImplementation((url) => {
       const u = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      // The unfiltered "has this account ever received an event" probe still finds one; the range does not.
+      if (u.includes('/events?limit=1') && !u.includes('from='))
+        return json({
+          items: everReceived ? [row('e9', S1, 'qr.generated')] : [],
+          nextCursor: null,
+        });
       if (u.includes('/events?')) return json({ items: [], nextCursor: null });
       if (u.includes('/sources')) return json({ items: sources, nextCursor: null });
       if (u.includes('/endpoints')) return json({ items: [], nextCursor: null });
@@ -132,14 +138,14 @@ describe('Events explorer', () => {
     });
 
   it('says when nothing matches, and that a longer range may help', async () => {
-    quiet([source(S1, 'qr-studio')]);
+    quiet([source(S1, 'qr-studio')], true);
     renderEvents();
     expect(await screen.findByText(/No events match/)).toBeTruthy();
     expect(screen.queryByText('Nothing received yet')).toBeNull();
   });
 
-  it('shows the first steps only when nothing is set up yet', async () => {
-    quiet([]);
+  it('shows the first steps only for an account that has never received an event', async () => {
+    quiet([], false);
     renderEvents();
     expect(await screen.findByText('Nothing received yet')).toBeTruthy();
   });

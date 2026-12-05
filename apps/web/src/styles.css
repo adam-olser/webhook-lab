@@ -366,6 +366,30 @@ table.card {
 .onboarding li span {
   display: block;
 }
+.onboarding li .badge {
+  display: inline-flex;
+  margin-left: 10px;
+  vertical-align: middle;
+}
+.onboarding li a,
+.onboarding li .btn {
+  display: inline-flex;
+  margin-top: 8px;
+}
+.onboarding li .hint {
+  margin-top: 6px;
+}
+.example {
+  margin-top: 8px;
+}
+.example summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.example pre {
+  margin-top: 8px;
+  overflow-x: auto;
+}
 .skeleton {
   padding: 16px;
   display: grid;
