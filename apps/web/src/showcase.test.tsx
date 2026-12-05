@@ -108,6 +108,14 @@ describe('Showcase', () => {
       expect(screen.getByText(step)).toBeTruthy();
   });
 
+  it('says why some attempts fail, so a retry is not mistaken for an outage', async () => {
+    renderIt();
+    const note = await screen.findByText(/on purpose/);
+    expect(note.textContent).toMatch(/one delivery in five/);
+    expect(note.textContent).toMatch(/503/);
+    expect(note.textContent).toMatch(/not an outage/i);
+  });
+
   it('shows the live indicator and a way to sign in', async () => {
     renderIt();
     expect(await screen.findByText('Live, every 3 s')).toBeTruthy();
