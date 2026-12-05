@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RESULTS } from './explorer-model';
 
 const KEY = 'webhook-lab-api-key';
 export const getKey = (): string => sessionStorage.getItem(KEY) ?? '';
@@ -24,12 +25,41 @@ export const endpoint = z.object({
   isActive: z.boolean(),
   disabledReason: z.string().nullable(),
 });
-export const event = z.object({
+const event = z.object({
   id: z.string(),
   sourceId: z.string(),
   eventType: z.string().nullable(),
   externalEventId: z.string().nullable(),
   receivedAt: z.string(),
+});
+export const eventRow = event.extend({
+  result: z.enum(RESULTS),
+  deliveryCount: z.number(),
+  attempts: z.number(),
+  nextAttemptAt: z.string().nullable(),
+});
+const count = z.number();
+export const histogram = z.object({
+  from: z.string(),
+  to: z.string(),
+  bucketSeconds: z.number(),
+  buckets: z.array(
+    z.object({
+      t: z.string(),
+      total: count,
+      delivered: count,
+      recovered: count,
+      pending: count,
+      failed: count,
+      cancelled: count,
+      none: count,
+    }),
+  ),
+});
+export const facets = z.object({
+  types: z.array(z.object({ value: z.string(), count })),
+  sources: z.array(z.object({ value: z.string(), count })),
+  results: z.array(z.object({ value: z.enum(RESULTS), count })),
 });
 export const eventDetail = event.extend({
   payload: z.unknown(),

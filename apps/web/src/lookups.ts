@@ -22,5 +22,5 @@ export function useSources() {
     queryFn: () => api(sourcePage, 'GET', '/sources?limit=200'),
   });
   const items = q.data?.items ?? [];
-  return { items, names: new Map(items.map((s) => [s.id, s.name])) };
+  return { items, names: new Map(items.map((s) => [s.id, s.name])), loaded: q.isSuccess };
 }
