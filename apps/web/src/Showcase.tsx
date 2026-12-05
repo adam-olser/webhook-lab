@@ -166,6 +166,11 @@ export function Showcase() {
                 ) : (
                   <Skeleton rows={4} />
                 )}
+                <p className="muted hint">
+                  About one delivery in five to the demo receiver fails its first two attempts on
+                  purpose (a 503, then a retry after a backoff) so retries are visible. The failed
+                  attempts above are those, not an outage.
+                </p>
               </div>
 
               <section className="card status-card" aria-labelledby="by-status">
