@@ -10,7 +10,6 @@ import {
   RESULT_LABEL,
   resultText,
   toggle,
-  WINDOW_KEYS,
   type Range,
   type Selection,
 } from './explorer-model';
@@ -18,6 +17,7 @@ import { Histogram } from './Histogram';
 import { useSources } from './lookups';
 import { navigate, useRoute, useSearch } from './navigation';
 import { Onboarding } from './Onboarding';
+import { PeriodSwitch, RangeChip } from './PeriodSwitch';
 import { routeHref, type Route } from './router';
 import { parseExplorer, writeExplorer, type ExplorerState } from './url-state';
 import { Empty, LoadError, Rel, ResultBadge, short, Skeleton } from './ui';
@@ -25,14 +25,6 @@ import { Empty, LoadError, Rel, ResultBadge, short, Skeleton } from './ui';
 const eventPage = page(eventRow);
 const NO_FILTER: Selection = { types: [], sourceIds: [], results: [] };
 type Closed = Required<Range>;
-
-const clock = (iso: string) =>
-  new Date(iso).toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
 export function Events() {
   // What is on screen is in the address: the range and filters in the query, the open event in
@@ -133,31 +125,19 @@ export function Events() {
                 {c.label} <span aria-hidden="true">×</span>
               </button>
             ))}
-            {'range' in view && (
-              <button
-                className="chip"
-                aria-label="Back to the last 24 hours"
-                onClick={() => {
-                  go({ view: { window: '24h' }, selection: sel });
-                }}
-              >
-                {clock(view.range.from)} to {clock(view.range.to)} <span aria-hidden="true">×</span>
-              </button>
-            )}
+            <RangeChip
+              view={view}
+              onReset={() => {
+                go({ view: { window: '24h' }, selection: sel });
+              }}
+            />
           </div>
-          <div className="seg-control" role="group" aria-label="Time range">
-            {WINDOW_KEYS.map((w) => (
-              <button
-                key={w}
-                aria-pressed={'window' in view && view.window === w}
-                onClick={() => {
-                  go({ view: { window: w }, selection: sel });
-                }}
-              >
-                {w}
-              </button>
-            ))}
-          </div>
+          <PeriodSwitch
+            view={view}
+            onPick={(w) => {
+              go({ view: { window: w }, selection: sel });
+            }}
+          />
         </div>
 
         <div className="card chart-card">

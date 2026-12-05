@@ -155,6 +155,8 @@ export function inspectionRoutes(d: InspectionDeps): Route[] {
       query: pageQuery.extend({
         status: z.enum(['pending', 'processing', 'succeeded', 'failed', 'cancelled']).optional(),
         endpointId: z.uuid().optional(),
+        from: z.iso.datetime().optional().describe('UTC, inclusive: created at or after'),
+        to: z.iso.datetime().optional().describe('UTC, exclusive: created before'),
       }),
       response: pageOf(deliverySchema),
       handler: ({ query, userId }) =>
@@ -162,6 +164,8 @@ export function inspectionRoutes(d: InspectionDeps): Route[] {
           cursor: query.cursor,
           status: query.status,
           endpointId: query.endpointId,
+          from: query.from,
+          to: query.to,
         }),
     }),
     defineRoute({

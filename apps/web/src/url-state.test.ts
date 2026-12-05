@@ -2,10 +2,12 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { RESULTS, WINDOW_KEYS } from './explorer-model';
 import {
+  parseDeliveries,
   parseExplorer,
-  parseStatus,
+  writeDeliveries,
   writeExplorer,
-  writeStatus,
+  writeRange,
+  type DeliveriesState,
   type ExplorerState,
 } from './url-state';
 
@@ -123,15 +125,69 @@ describe('round trip', () => {
   });
 });
 
-describe('delivery status', () => {
-  it.each(['pending', 'processing', 'succeeded', 'failed', 'cancelled'])('reads status=%s', (s) => {
-    expect(parseStatus(`?status=${s}`)).toBe(s);
-    expect(writeStatus(s)).toBe(`?status=${s}`);
+describe('deliveries', () => {
+  it('is the last 24 hours with no status when the address says nothing', () => {
+    expect(parseDeliveries('')).toEqual({ view: { window: '24h' }, status: undefined });
   });
 
-  it('knows nothing of any other status, and writes nothing for none', () => {
-    expect(parseStatus('?status=weird')).toBeUndefined();
-    expect(parseStatus('')).toBeUndefined();
-    expect(writeStatus(undefined)).toBe('');
+  it('reads the same range as the events page, and a status', () => {
+    expect(parseDeliveries('?period=6h&status=failed')).toEqual({
+      view: { window: '6h' },
+      status: 'failed',
+    });
+    expect(parseDeliveries(`?start=${FROM}&end=${TO}`).view).toEqual({
+      range: { from: FROM, to: TO },
+    });
+  });
+
+  it.each(['pending', 'processing', 'succeeded', 'failed', 'cancelled'])('reads status=%s', (s) => {
+    expect(parseDeliveries(`?status=${s}`).status).toBe(s);
+  });
+
+  it('knows no other status, and drops a bad range like the events page does', () => {
+    expect(parseDeliveries('?status=weird&period=3y')).toEqual({
+      view: { window: '24h' },
+      status: undefined,
+    });
+  });
+
+  it('writes nothing for the defaults, and a range and a status when there are some', () => {
+    expect(writeDeliveries({ view: { window: '24h' }, status: undefined })).toBe('');
+    expect(writeDeliveries({ view: { window: '24h' }, status: 'failed' })).toBe('?status=failed');
+    expect(writeDeliveries({ view: { window: '7d' }, status: 'failed' })).toBe(
+      '?period=7d&status=failed',
+    );
+    expect(writeDeliveries({ view: { range: { from: FROM, to: TO } }, status: undefined })).toBe(
+      `?start=${FROM}&end=${TO}`,
+    );
+  });
+
+  it('reads back whatever it writes', () => {
+    const view = fc.oneof(
+      fc.record({ window: fc.constantFrom(...WINDOW_KEYS) }),
+      fc.constant({ range: { from: FROM, to: TO } }),
+    );
+    const status = fc.constantFrom(
+      undefined,
+      'pending',
+      'processing',
+      'succeeded',
+      'failed',
+      'cancelled',
+    );
+    fc.assert(
+      fc.property(view, status, (v, st) => {
+        const state: DeliveriesState = { view: v, status: st };
+        expect(parseDeliveries(writeDeliveries(state))).toEqual(state);
+      }),
+    );
+  });
+});
+
+describe('writeRange', () => {
+  it('writes the range alone, so it can follow you to another page', () => {
+    expect(writeRange({ window: '24h' })).toBe('');
+    expect(writeRange({ window: '6h' })).toBe('?period=6h');
+    expect(writeRange({ range: { from: FROM, to: TO } })).toBe(`?start=${FROM}&end=${TO}`);
   });
 });

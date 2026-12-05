@@ -10,7 +10,8 @@ import { Events } from './Events';
 import { SignOutContext } from './session';
 import { Link, navigate, useRoute, useSearch } from './navigation';
 import { routeHref } from './router';
-import { parseStatus, writeStatus } from './url-state';
+import type { DeliveryStatus } from './explorer-model';
+import { parseDeliveries, writeDeliveries } from './url-state';
 import { AdminShell } from './Shell';
 import { Showcase } from './Showcase';
 import { LOGIN_NOTICE, SignIn } from './SignIn';
@@ -38,13 +39,14 @@ export function App() {
   if (route.name === 'showcase') return <Showcase />;
   if (route.name === 'not-found') return <NotFound />;
   const tab = route.page;
-  // The status filter is in the address (?status=failed). Picking one from another page moves to
-  // Deliveries; changing it there replaces the entry.
-  const status = parseStatus(search);
-  const setStatus = (s: string | undefined) => {
-    navigate(`${routeHref({ name: 'app', page: 'Deliveries' })}${writeStatus(s)}`, {
-      replace: tab === 'Deliveries',
-    });
+  // The status filter and the range are in the address (?status=failed&period=6h). Picking a
+  // status from another page moves to Deliveries; changing it there replaces the entry.
+  const { view, status } = parseDeliveries(search);
+  const setStatus = (s: DeliveryStatus | undefined) => {
+    navigate(
+      `${routeHref({ name: 'app', page: 'Deliveries' })}${writeDeliveries({ view, status: s })}`,
+      { replace: tab === 'Deliveries' },
+    );
   };
   if (auth.status === 'loading')
     return (
@@ -95,7 +97,7 @@ export function App() {
       >
         <StatsBar active={tab === 'Deliveries' ? status : undefined} onPick={setStatus} />
         {tab === 'Events' && <Events />}
-        {tab === 'Deliveries' && <Deliveries status={status} onStatus={setStatus} />}
+        {tab === 'Deliveries' && <Deliveries />}
         {tab === 'Sources' && <Sources />}
         {tab === 'Endpoints' && <Endpoints />}
         {tab === 'Access' && <Access />}

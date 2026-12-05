@@ -76,18 +76,21 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-const renderIt = (status?: string, onStatus = vi.fn()) => {
+/** The page reads its state from the address: pass the query string to open it at. */
+const renderIt = (search = '') => {
+  window.history.replaceState(null, '', `/deliveries${search}`);
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <Deliveries status={status} onStatus={onStatus} />
+      <Deliveries />
     </QueryClientProvider>,
   );
-  return onStatus;
 };
 const fetched = () =>
   vi.mocked(fetch).mock.calls.map(([url]) => (typeof url === 'string' ? url : ''));
@@ -144,11 +147,56 @@ describe('Deliveries', () => {
     );
   });
 
-  it('names the status filter and lets you clear it', async () => {
-    const onStatus = renderIt('failed');
+  it('names the status filter and lets you clear it, keeping the range', async () => {
+    renderIt('?period=6h&status=failed');
     expect(await screen.findByText('Status: failed')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
-    expect(onStatus).toHaveBeenCalledWith(undefined);
     expect(fetched().some((u) => u.includes('status=failed'))).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(window.location.search).toBe('?period=6h');
+  });
+});
+
+describe('Deliveries over a time range', () => {
+  const last = () =>
+    new URLSearchParams(
+      fetched()
+        .filter((u) => u.includes('/deliveries?'))
+        .at(-1)
+        ?.split('?')[1],
+    );
+
+  it('asks for the last 24 hours unless the address says otherwise', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-06-01T12:00:00Z'));
+    renderIt();
+    await screen.findByRole('table');
+    expect(last().get('from')).toBe('2026-05-31T12:00:00.000Z');
+    expect(last().has('to')).toBe(false);
+  });
+
+  it('reads the range from the address, with the status', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-06-01T12:00:00Z'));
+    renderIt('?period=6h&status=failed');
+    await screen.findByRole('table');
+    expect(last().get('from')).toBe('2026-06-01T06:00:00.000Z');
+    expect(last().get('status')).toBe('failed');
+    expect(screen.getByRole('button', { name: '6h' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('reads an exact range', async () => {
+    renderIt('?start=2026-06-01T10:00:00.000Z&end=2026-06-01T11:00:00.000Z');
+    await screen.findByRole('table');
+    expect(last().get('from')).toBe('2026-06-01T10:00:00.000Z');
+    expect(last().get('to')).toBe('2026-06-01T11:00:00.000Z');
+  });
+
+  it('writes a picked period to the address, replacing the entry and keeping the status', async () => {
+    renderIt('?status=failed');
+    await screen.findByRole('table');
+    const before = window.history.length;
+    await userEvent.click(screen.getByRole('button', { name: '7d' }));
+    expect(window.location.search).toBe('?period=7d&status=failed');
+    expect(window.history.length).toBe(before);
+    await userEvent.click(screen.getByRole('button', { name: '24h' }));
+    expect(window.location.search).toBe('?status=failed');
   });
 });
