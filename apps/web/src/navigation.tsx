@@ -19,8 +19,17 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
+const here = () => window.location.pathname + window.location.search;
+
 export function useRoute(): Route {
-  return parseRoute(useSyncExternalStore(subscribe, () => window.location.pathname));
+  return parseRoute(useSyncExternalStore(subscribe, here).split('?')[0] ?? '/');
+}
+
+/** The query string of the address, `''` or starting with `?`. */
+export function useSearch(): string {
+  const at = useSyncExternalStore(subscribe, here);
+  const i = at.indexOf('?');
+  return i === -1 ? '' : at.slice(i);
 }
 
 /**

@@ -80,3 +80,36 @@ describe('addresses', () => {
     expect(screen.getByRole('link', { name: 'dashboard' }).getAttribute('href')).toBe('/events');
   });
 });
+
+describe('the status filter of Deliveries is in the address', () => {
+  const fetched = () =>
+    vi.mocked(fetch).mock.calls.map(([url]) => (typeof url === 'string' ? url : ''));
+
+  it('reads it from the address, so a shared link opens filtered', async () => {
+    open('/deliveries?status=failed');
+    expect(await screen.findByText('Status: failed')).toBeTruthy();
+    expect(fetched().some((u) => u.includes('/deliveries?') && u.includes('status=failed'))).toBe(
+      true,
+    );
+  });
+
+  it('ignores a status that does not exist', async () => {
+    open('/deliveries?status=weird');
+    await screen.findByRole('heading', { level: 1, name: 'Deliveries' });
+    expect(screen.queryByText(/Status:/)).toBeNull();
+    expect(fetched().some((u) => u.includes('status=weird'))).toBe(false);
+  });
+
+  it('writes the pick from the stats bar to the address, on the Deliveries page', async () => {
+    open('/events');
+    await userEvent.click(await screen.findByRole('button', { name: '0 failed' }));
+    expect(window.location.pathname).toBe('/deliveries');
+    expect(window.location.search).toBe('?status=failed');
+  });
+
+  it('drops it from the address when you show all again', async () => {
+    open('/deliveries?status=failed');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show all' }));
+    expect(window.location.search).toBe('');
+  });
+});

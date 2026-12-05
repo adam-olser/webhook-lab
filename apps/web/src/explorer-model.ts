@@ -21,14 +21,23 @@ export const RESULT_LABEL: Record<Result, string> = {
   none: 'No delivery',
 };
 
-const WINDOWS = {
+export const WINDOW_KEYS = ['1h', '6h', '24h', '7d'] as const;
+export type WindowKey = (typeof WINDOW_KEYS)[number];
+const WINDOWS: Record<WindowKey, number> = {
   '1h': 3_600_000,
   '6h': 21_600_000,
   '24h': 86_400_000,
   '7d': 604_800_000,
-} as const;
-export type WindowKey = keyof typeof WINDOWS;
-export const WINDOW_KEYS: readonly WindowKey[] = ['1h', '6h', '24h', '7d'];
+};
+
+/** The states a delivery can be in; shared by the filter buttons and the address. */
+export const DELIVERY_STATUSES = [
+  'pending',
+  'processing',
+  'succeeded',
+  'failed',
+  'cancelled',
+] as const;
 
 export interface Selection {
   readonly types: readonly string[];

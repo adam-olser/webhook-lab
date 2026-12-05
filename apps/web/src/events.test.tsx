@@ -1,124 +1,11 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Events } from './Events';
+import { describe, expect, it, vi } from 'vitest';
+import { json, source, S1, useEventsHarness } from './events-harness';
 
-const NOW = Date.parse('2026-06-01T12:00:00Z');
-const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
-const source = (id: string, name: string) => ({
-  id,
-  name,
-  ingestKey: `k_${id}`,
-  signed: false,
-  createdAt: '2026-01-01T00:00:00.000Z',
-});
-const row = (id: string, sourceId: string, eventType: string | null, over = {}) => ({
-  id,
-  sourceId,
-  eventType,
-  externalEventId: null,
-  receivedAt: '2026-06-01T11:58:00.000Z',
-  result: 'delivered',
-  deliveryCount: 1,
-  attempts: 1,
-  nextAttemptAt: null,
-  ...over,
-});
-const bucket = (t: string, over = {}) => ({
-  t,
-  total: 0,
-  delivered: 0,
-  recovered: 0,
-  pending: 0,
-  failed: 0,
-  cancelled: 0,
-  none: 0,
-  ...over,
-});
-
-beforeEach(() => {
-  vi.spyOn(Date, 'now').mockReturnValue(NOW);
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => {
-      if (url.includes('/sources'))
-        return json({ items: [source('s1', 'qr-studio'), source('s2', 'demo')], nextCursor: null });
-      if (url.includes('/events/histogram'))
-        return json({
-          from: '2026-05-31T12:00:00.000Z',
-          to: '2026-06-01T12:00:00.000Z',
-          bucketSeconds: 1800,
-          buckets: [
-            bucket('2026-06-01T10:30:00.000Z', { total: 3, delivered: 3 }),
-            bucket('2026-06-01T11:00:00.000Z', { total: 4, delivered: 3, failed: 1 }),
-            bucket('2026-06-01T11:30:00.000Z', { total: 2, recovered: 2 }),
-          ],
-        });
-      if (url.includes('/events/facets'))
-        return json({
-          types: [
-            { value: 'qr.generated', count: 7 },
-            { value: 'qr.failed', count: 2 },
-          ],
-          sources: [{ value: 's1', count: 9 }],
-          results: [{ value: 'delivered', count: 6 }],
-        });
-      if (url.includes('/events/e1aaaaaa-1/deliveries'))
-        return json({ items: [], nextCursor: null });
-      if (url.includes('/events/e1aaaaaa-1'))
-        return json({
-          ...row('e1aaaaaa-1', 's1', 'qr.generated'),
-          payload: { size: 512 },
-          headers: {},
-          requestId: 'req-1',
-        });
-      if (url.includes('/endpoints')) return json({ items: [], nextCursor: null });
-      return json({
-        items: [
-          row('e1aaaaaa-1', 's1', 'qr.generated'),
-          row('e2bbbbbb-2', 's2', null, { result: 'recovered', attempts: 3 }),
-          row('e3cccccc-3', 's1', 'qr.failed', { result: 'failed', attempts: 8 }),
-          row('e4dddddd-4', 's1', 'qr.generated', {
-            result: 'pending',
-            attempts: 1,
-            nextAttemptAt: '2026-06-01T12:00:30.000Z',
-          }),
-        ],
-        nextCursor: null,
-      });
-    }),
-  );
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
-
-const renderEvents = () =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <Events />
-    </QueryClientProvider>,
-  );
-const fetched = () =>
-  vi.mocked(fetch).mock.calls.map(([url]) => (typeof url === 'string' ? url : ''));
-const last = (path: string) =>
-  fetched()
-    .filter((u) => u.includes(path))
-    .at(-1) ?? '';
-const at = <T,>(list: readonly T[], i: number): T => {
-  const found = list[i];
-  if (found === undefined) throw new Error(`nothing at ${String(i)}`);
-  return found;
-};
-const firstRowTexts = async () =>
-  within(await screen.findByRole('table')).findAllByText('qr.generated');
-const params = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
+const h = useEventsHarness();
+const { renderEvents, last, at, firstRowTexts, params } = h;
 
 describe('Events table', () => {
   it('shows type, source, what became of the delivery and when it arrived', async () => {
@@ -245,7 +132,7 @@ describe('Events explorer', () => {
     });
 
   it('says when nothing matches, and that a longer range may help', async () => {
-    quiet([source('s1', 'qr-studio')]);
+    quiet([source(S1, 'qr-studio')]);
     renderEvents();
     expect(await screen.findByText(/No events match/)).toBeTruthy();
     expect(screen.queryByText('Nothing received yet')).toBeNull();
