@@ -36,8 +36,8 @@ Filters and the time range are the address, so a view can be shared and survives
 
 | Parameter | Meaning | Pages |
 |---|---|---|
-| `period` | `1h`, `6h`, `24h`, `7d`. Default `24h`, left out of the address. | Events, Deliveries |
-| `start`, `end` | An exact range, UTC ISO. Replaces `period`. Set by Zoom in. | Events, Deliveries |
+| `period` | `1h`, `6h`, `24h`, `7d`. Default `24h`, left out of the address. | Events (Deliveries in R3) |
+| `start`, `end` | An exact range, UTC ISO. Replaces `period`. Set by Zoom in. | Events (Deliveries in R3) |
 | `type` | Repeated. | Events |
 | `source` | Repeated, a source id. | Events |
 | `result` | Repeated, one of the event results. | Events |
@@ -46,7 +46,7 @@ Filters and the time range are the address, so a view can be shared and survives
 
 Rules: every value is parsed with Zod and a bad one is dropped, never an error page; a default is never written; changing
 a filter replaces the history entry for the same page (no back-button trail of every tick), changing page adds one;
-`period`, `start` and `end` carry over when you move between Events and Deliveries; the picked range on the chart
+`period`, `start` and `end` carry over when you move between Events and Deliveries (once Deliveries takes a range, R3); the picked range on the chart
 (the brush) stays out of the address, it is a transient selection.
 
 ## 4. Showcase
@@ -85,7 +85,8 @@ OpenAPI document. Source in `apps/web/docs/*.md`, built to `dist/docs/<page>.htm
 | PR | What | Status |
 |---|---|---|
 | F1 | Router, flat addresses, server fallback, redirects, smoke check (#42) | in review |
-| R2 | State in the address: period, range, filters, event path, delivery status | planned |
+| R2 | State in the address: period, range, filters, event path, delivery status (#44, stacked on #42) | in review |
+| R3 | Deliveries takes a time range (API and page), so the period carries between Events and Deliveries | planned |
 | S1 | Showcase: histogram, honest note, links, preview image | planned |
 | D1 | Docs build and the first pages | planned |
 | O1 | Checklist, Send test event, snippets | planned |
