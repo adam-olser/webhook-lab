@@ -64,8 +64,56 @@ describe('serving the web build', () => {
     expect(missing.headers['content-type']).toContain('application/json');
   });
 
-  it('serves nothing when no web root is configured', async () => {
-    const res = await make(false).inject({ method: 'GET', url: '/' });
+  it.each([
+    '/events',
+    '/events/01a24670-8c1e-7000-8000-000000000001',
+    '/deliveries',
+    '/sources/',
+    '/endpoints',
+    '/settings/access',
+    '/no-such-page', // the app shows its own Page not found
+  ])('serves the app for the address %s, so a refresh or a shared link works', async (url) => {
+    const web = make(true);
+    for (const accept of ['text/html,application/xhtml+xml', '*/*', undefined]) {
+      const res = await web.inject({
+        method: 'GET',
+        url,
+        headers: accept === undefined ? {} : { accept },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toContain('text/html');
+      expect(res.body).toContain('Webhook Lab');
+      expect(res.headers['cache-control']).toBe('no-cache');
+    }
+  });
+
+  it.each([
+    ['/api/v1/nope', 'a path under /api'],
+    ['/hooks/nothing', 'a path under /hooks'],
+    ['/docs/nothing', 'a page of the docs that does not exist'],
+    ['/assets/missing-abc.js', 'a missing asset'],
+    ['/robots.txt', 'a missing file'],
+    ['/events/data.json', 'a path that names a file'],
+  ])('keeps a JSON 404 for %s (%s)', async (url) => {
+    const res = await make(true).inject({ method: 'GET', url, headers: { accept: 'text/html' } });
     expect(res.statusCode).toBe(404);
+    expect(res.headers['content-type']).toContain('application/json');
+  });
+
+  it('does not hand the app to a client that only wants JSON, nor to other methods', async () => {
+    const web = make(true);
+    const json = await web.inject({
+      method: 'GET',
+      url: '/events',
+      headers: { accept: 'application/json' },
+    });
+    expect(json.statusCode).toBe(404);
+    expect((await web.inject({ method: 'POST', url: '/events' })).statusCode).toBe(404);
+  });
+
+  it('serves nothing when no web root is configured', async () => {
+    const web = make(false);
+    expect((await web.inject({ method: 'GET', url: '/' })).statusCode).toBe(404);
+    expect((await web.inject({ method: 'GET', url: '/events' })).statusCode).toBe(404);
   });
 });

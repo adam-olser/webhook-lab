@@ -54,7 +54,7 @@ afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   window.history.replaceState(null, '', '/');
-  window.location.hash = '';
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
@@ -67,7 +67,7 @@ const renderApp = () =>
     </QueryClientProvider>,
   );
 const admin = () => {
-  window.location.hash = '#/admin';
+  window.history.replaceState(null, '', '/events');
 };
 const probes = () => calls.filter((c) => c.url.endsWith('/auth/session'));
 
@@ -107,7 +107,7 @@ describe('the sign-in screen', () => {
     ['denied', /not allowed to sign in/i],
     ['failed', /did not complete/i],
   ])('explains a %s sign-in that GitHub sent the browser back with', async (code, message) => {
-    window.history.replaceState(null, '', `/?login=${code}`);
+    window.history.replaceState(null, '', `/events?login=${code}`);
     renderApp();
     expect(await screen.findByText(message)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in with GitHub' })).toBeTruthy();
@@ -156,7 +156,7 @@ describe('a browser session', () => {
     renderApp();
     await screen.findByRole('navigation', { name: 'Main' });
     server.managementStatus = 401;
-    await userEvent.click(screen.getByRole('button', { name: 'Sources' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Sources' }));
     expect(await screen.findByText('You were signed out')).toBeTruthy();
     expect(screen.queryByText(/key was not accepted/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
@@ -171,12 +171,22 @@ describe('who gets asked', () => {
     expect(probes()).toHaveLength(0);
   });
 
-  it('asks, and opens the dashboard, for a browser that signed in before', async () => {
+  it('asks, and opens the dashboard at /events, for a browser that signed in before', async () => {
     localStorage.setItem('webhook-lab-signed-in', '1');
     server.session = 'in';
+    admin();
     renderApp();
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeTruthy();
     expect(probes()).toHaveLength(1);
+  });
+
+  it('keeps / the showcase for everyone, with a way to the dashboard for a returning browser', async () => {
+    localStorage.setItem('webhook-lab-signed-in', '1');
+    server.session = 'in';
+    renderApp();
+    expect(await screen.findByText(/Every event in/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/events');
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
   });
 
   it('forgets the hint once the session is gone', async () => {

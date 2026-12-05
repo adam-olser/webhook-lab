@@ -1,3 +1,4 @@
+import { Link } from './navigation';
 import type { AuthConfig } from './auth';
 import { Logo } from './ui';
 
@@ -84,7 +85,7 @@ export function SignIn({
               </p>
             </div>
           )}
-          <a href="#/showcase">← View the public showcase</a>
+          <Link href="/">← View the public showcase</Link>
         </div>
       </section>
     </div>

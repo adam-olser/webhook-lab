@@ -116,7 +116,7 @@ describe('GET /auth/github/callback, success', () => {
     const { app, state, verifier, cookie } = await begin();
     const res = await finish(app, `code=code1&state=${state}`, cookie);
     expect(res.statusCode).toBe(302);
-    expect(res.headers.location).toBe('/#/admin');
+    expect(res.headers.location).toBe('/events');
     expect(res.body).toBe('');
     expect(fake.verifiers).toEqual([verifier]); // PKCE: the verifier travelled to GitHub
 
@@ -171,8 +171,8 @@ describe('GET /auth/github/callback, success', () => {
 });
 
 describe('GET /auth/github/callback, every failure', () => {
-  const denied = '/?login=denied';
-  const failed = '/?login=failed';
+  const denied = '/events?login=denied';
+  const failed = '/events?login=failed';
   interface Case {
     name: string;
     run: () => Promise<{
@@ -260,7 +260,7 @@ describe('GET /auth/github/callback, every failure', () => {
     fake.grant('once', GITHUB_ID);
     const { app, state, cookie } = await begin();
     expect((await finish(app, `code=once&state=${state}`, cookie)).headers.location).toBe(
-      '/#/admin',
+      '/events',
     );
     const again = await finish(app, `code=once&state=${state}`, cookie);
     expect(again.headers.location).toBe(failed);

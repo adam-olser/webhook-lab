@@ -937,6 +937,7 @@ h3,
   color: var(--muted);
   font-weight: 500;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 .rail-item:hover {

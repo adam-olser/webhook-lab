@@ -5,10 +5,12 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/space-grotesk';
 import { App } from './App';
+import { redirectLegacyHash } from './navigation';
 import { createQueryClient } from './query-client';
 import { ToastProvider } from './toast';
 import './styles.css';
 
+redirectLegacyHash();
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
 const client = createQueryClient();

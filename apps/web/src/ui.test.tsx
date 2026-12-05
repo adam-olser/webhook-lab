@@ -10,7 +10,7 @@ import { Badge, Empty, GettingStarted, Rel, successRate } from './ui';
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
-  window.location.hash = '';
+  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
 });
 
@@ -125,17 +125,18 @@ describe('App', () => {
     expect(screen.queryByPlaceholderText('whk_...')).toBeNull();
   });
 
-  it('asks for an API key at #/admin, then stores it and shows the dashboard', async () => {
-    window.location.hash = '#/admin';
+  it('asks for an API key at /events, then stores it and shows the dashboard', async () => {
+    window.history.replaceState(null, '', '/events');
     renderApp();
     await userEvent.type(await screen.findByPlaceholderText('whk_...'), 'whk_test');
     await userEvent.click(screen.getByText('Continue'));
     expect(sessionStorage.getItem('webhook-lab-api-key')).toBe('whk_test');
     expect(await screen.findByText('Sign out')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Events' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Events' })).toBeTruthy();
   });
 
   it('sends the key as a bearer token and shows the empty state', async () => {
+    window.history.replaceState(null, '', '/events');
     sessionStorage.setItem('webhook-lab-api-key', 'whk_abc');
     renderApp();
     expect(await screen.findByText(/Nothing received yet/)).toBeTruthy();
@@ -145,7 +146,7 @@ describe('App', () => {
   });
 
   it('signing out returns to the key prompt', async () => {
-    window.location.hash = '#/admin';
+    window.history.replaceState(null, '', '/events');
     sessionStorage.setItem('webhook-lab-api-key', 'whk_abc');
     renderApp();
     await userEvent.click(await screen.findByText('Sign out'));

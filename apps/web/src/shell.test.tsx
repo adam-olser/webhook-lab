@@ -23,31 +23,33 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
-  window.location.hash = '';
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
-const renderApp = () =>
-  render(
+const renderApp = () => {
+  window.history.replaceState(null, '', '/events');
+  return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <App />
     </QueryClientProvider>,
   );
+};
 
 describe('admin shell', () => {
   it('has a main navigation with the four pages, and Events is current first', async () => {
     renderApp();
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     for (const page of ['Events', 'Deliveries', 'Sources', 'Endpoints']) {
-      expect(within(nav).getByRole('button', { name: page })).toBeTruthy();
+      expect(within(nav).getByRole('link', { name: page })).toBeTruthy();
     }
-    expect(within(nav).getByRole('button', { name: 'Events' }).getAttribute('aria-current')).toBe(
+    expect(within(nav).getByRole('link', { name: 'Events' }).getAttribute('aria-current')).toBe(
       'page',
     );
     expect(
-      within(nav).getByRole('button', { name: 'Sources' }).getAttribute('aria-current'),
+      within(nav).getByRole('link', { name: 'Sources' }).getAttribute('aria-current'),
     ).toBeNull();
   });
 
@@ -56,23 +58,19 @@ describe('admin shell', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Events' })).toBeTruthy();
     expect(screen.getByText(/newest first/)).toBeTruthy();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Sources' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Sources' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Sources' })).toBeTruthy();
     expect(screen.getByText(/Subscribe endpoints to it/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sources' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
-    expect(screen.getByRole('button', { name: 'Events' }).getAttribute('aria-current')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sources' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Events' }).getAttribute('aria-current')).toBeNull();
   });
 
   it('keeps the live indicator, the public page link and sign out in the rail', async () => {
-    window.location.hash = '#/admin';
+    window.history.replaceState(null, '', '/events');
     renderApp();
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     expect(within(nav).getByText('Live, every 3 s')).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'Public page' }).getAttribute('href')).toBe(
-      '#/showcase',
-    );
+    expect(within(nav).getByRole('link', { name: 'Public page' }).getAttribute('href')).toBe('/');
     await userEvent.click(within(nav).getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByPlaceholderText('whk_...')).toBeTruthy();
   });

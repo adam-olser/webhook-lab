@@ -15,6 +15,9 @@ done
 # Into variables, not `curl | grep -q`: grep exiting early would make curl fail under pipefail.
 page=$(curl -fsS "$base/") || { echo 'dashboard request failed' >&2; exit 1; }
 [[ "$page" == *'<div id="root">'* ]] || { echo 'dashboard did not load' >&2; exit 1; }
+# A dashboard address typed or shared directly must reach the app, not a 404.
+deep=$(curl -fsS "$base/events") || { echo 'deep link /events failed' >&2; exit 1; }
+[[ "$deep" == *'<div id="root">'* ]] || { echo '/events did not load the app' >&2; exit 1; }
 spec=$(curl -fsS "$base/api/v1/openapi.json") || { echo 'openapi request failed' >&2; exit 1; }
 [[ "$spec" == *'"openapi"'* ]] || { echo 'openapi document missing' >&2; exit 1; }
 # Unauthenticated management calls must be refused.

@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ApiError, publicApi, publicEvents, publicOverview, publicSeries } from './api';
+import { ApiError, getKey, publicApi, publicEvents, publicOverview, publicSeries } from './api';
+import { hasSignedInBefore } from './auth';
+import { Link } from './navigation';
 import { TrafficChart } from './Chart';
 import { Badge, Logo, Rel, Skeleton, STATUSES, StatusGlyph, successRate } from './ui';
 
@@ -79,9 +81,9 @@ export function Showcase() {
           <span className="live">
             <span className="dot" /> Live, every 3 s
           </span>
-          <a className="btn" href="#/admin">
-            Admin
-          </a>
+          <Link className="btn" href="/events">
+            {getKey() !== '' || hasSignedInBefore() ? 'Dashboard' : 'Sign in'}
+          </Link>
         </div>
       </header>
 
