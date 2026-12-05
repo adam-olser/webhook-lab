@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ApiError, getKey } from './api';
+import { DELIVERY_STATUSES } from './explorer-model';
 import { relativeTime, subscribeToClock } from './relative-time';
 import { useSignOut } from './session';
 
-export const STATUSES = ['pending', 'processing', 'succeeded', 'failed', 'cancelled'] as const;
+export const STATUSES = DELIVERY_STATUSES;
 
 /** A shape per status, so colour is never the only signal. Sized and coloured by its parent. */
 export function StatusGlyph({ status }: { status: string }) {

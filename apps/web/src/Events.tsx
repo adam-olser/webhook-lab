@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api, eventRow, facets as facetsSchema, histogram, page } from './api';
 import { EventPane } from './EventPane';
 import { Facets, type FacetKind } from './Facets';
@@ -13,17 +13,17 @@ import {
   WINDOW_KEYS,
   type Range,
   type Selection,
-  type WindowKey,
 } from './explorer-model';
 import { Histogram } from './Histogram';
 import { useSources } from './lookups';
+import { navigate, useRoute, useSearch } from './navigation';
+import { routeHref, type Route } from './router';
+import { parseExplorer, writeExplorer, type ExplorerState } from './url-state';
 import { Empty, GettingStarted, LoadError, Rel, ResultBadge, short, Skeleton } from './ui';
 
 const eventPage = page(eventRow);
 const NO_FILTER: Selection = { types: [], sourceIds: [], results: [] };
 type Closed = Required<Range>;
-/** The chart's own range: the last so long, or a stretch zoomed into. */
-type View = { window: WindowKey } | { range: Closed };
 
 const clock = (iso: string) =>
   new Date(iso).toLocaleString([], {
@@ -34,11 +34,29 @@ const clock = (iso: string) =>
   });
 
 export function Events() {
-  const [open, setOpen] = useState<string | undefined>();
-  const [view, setView] = useState<View>({ window: '24h' });
+  // What is on screen is in the address: the range and filters in the query, the open event in
+  // the path. Only the picked stretch of the chart is local, a transient selection.
+  const route = useRoute();
+  const search = useSearch();
+  const { view, selection: sel } = useMemo(() => parseExplorer(search), [search]);
+  const open = route.name === 'app' ? route.eventId : undefined;
   const [brush, setBrush] = useState<Closed | undefined>();
-  const [sel, setSel] = useState<Selection>(NO_FILTER);
   const sources = useSources();
+
+  /** Filters and ranges replace the entry, so the back button is not a trail of every tick. */
+  const go = (next: ExplorerState) => {
+    setBrush(undefined);
+    navigate(`${routeHref({ name: 'app', page: 'Events' })}${writeExplorer(next)}`, {
+      replace: true,
+    });
+  };
+  const openEvent = (id: string | undefined) => {
+    const target: Route =
+      id === undefined
+        ? { name: 'app', page: 'Events' }
+        : { name: 'app', page: 'Events', eventId: id };
+    navigate(`${routeHref(target)}${search}`, { replace: id === undefined });
+  };
 
   // Relative ranges are worked out when a request is made, so polling slides the window along
   // without changing what the query is called (and so without a flash of loading).
@@ -72,16 +90,10 @@ export function Events() {
 
   if (q.isError) return <LoadError error={q.error} what="events" />;
 
-  const reset = () => {
-    setOpen(undefined);
-    setBrush(undefined);
-  };
   const onToggle = (kind: FacetKind, value: string) => {
-    setSel((prev) => {
-      if (kind !== 'results') return { ...prev, [kind]: toggle(prev[kind], value) };
-      return isResult(value) ? { ...prev, results: toggle(prev.results, value) } : prev;
-    });
-    setOpen(undefined);
+    if (kind !== 'results') go({ view, selection: { ...sel, [kind]: toggle(sel[kind], value) } });
+    else if (isResult(value))
+      go({ view, selection: { ...sel, results: toggle(sel.results, value) } });
   };
   const chips = [
     ...sel.types.map((v) => ({ kind: 'types' as const, label: `type: ${v}`, value: v })),
@@ -119,8 +131,7 @@ export function Events() {
                 className="chip"
                 aria-label="Back to the last 24 hours"
                 onClick={() => {
-                  setView({ window: '24h' });
-                  reset();
+                  go({ view: { window: '24h' }, selection: sel });
                 }}
               >
                 {clock(view.range.from)} to {clock(view.range.to)} <span aria-hidden="true">×</span>
@@ -133,8 +144,7 @@ export function Events() {
                 key={w}
                 aria-pressed={'window' in view && view.window === w}
                 onClick={() => {
-                  setView({ window: w });
-                  reset();
+                  go({ view: { window: w }, selection: sel });
                 }}
               >
                 {w}
@@ -155,11 +165,10 @@ export function Events() {
               brush={brush}
               onBrush={(r) => {
                 setBrush(r);
-                setOpen(undefined);
+                if (open !== undefined) openEvent(undefined);
               }}
               onZoom={(r) => {
-                setView({ range: r });
-                reset();
+                go({ view: { range: r }, selection: sel });
               }}
             />
           )}
@@ -172,8 +181,7 @@ export function Events() {
             sourceNames={sources.names}
             onToggle={onToggle}
             onClear={() => {
-              setSel(NO_FILTER);
-              setOpen(undefined);
+              go({ view, selection: NO_FILTER });
             }}
           />
           <div className="explorer-list">
@@ -202,10 +210,10 @@ export function Events() {
                       className={`row ${open === e.id ? 'selected' : ''}`}
                       tabIndex={0}
                       onClick={() => {
-                        setOpen(e.id);
+                        openEvent(e.id);
                       }}
                       onKeyDown={(k) => {
-                        if (k.key === 'Enter') setOpen(e.id);
+                        if (k.key === 'Enter') openEvent(e.id);
                       }}
                     >
                       <td className="mono">
@@ -246,7 +254,7 @@ export function Events() {
         <EventPane
           id={open}
           onClose={() => {
-            setOpen(undefined);
+            openEvent(undefined);
           }}
         />
       )}

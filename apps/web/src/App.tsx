@@ -8,8 +8,9 @@ import { Deliveries } from './Deliveries';
 import { Endpoints } from './Endpoints';
 import { Events } from './Events';
 import { SignOutContext } from './session';
-import { Link, navigate, useRoute } from './navigation';
+import { Link, navigate, useRoute, useSearch } from './navigation';
 import { routeHref } from './router';
+import { parseStatus, writeStatus } from './url-state';
 import { AdminShell } from './Shell';
 import { Showcase } from './Showcase';
 import { LOGIN_NOTICE, SignIn } from './SignIn';
@@ -32,11 +33,19 @@ export function App() {
   const result = useLoginResult();
   const route = useRoute();
   const auth = useAuth({ key, admin: route.name === 'app' });
-  const [status, setStatus] = useState<string | undefined>();
+  const search = useSearch();
 
   if (route.name === 'showcase') return <Showcase />;
   if (route.name === 'not-found') return <NotFound />;
   const tab = route.page;
+  // The status filter is in the address (?status=failed). Picking one from another page moves to
+  // Deliveries; changing it there replaces the entry.
+  const status = parseStatus(search);
+  const setStatus = (s: string | undefined) => {
+    navigate(`${routeHref({ name: 'app', page: 'Deliveries' })}${writeStatus(s)}`, {
+      replace: tab === 'Deliveries',
+    });
+  };
   if (auth.status === 'loading')
     return (
       <div className="wrap">
@@ -84,13 +93,7 @@ export function App() {
         }}
         account={auth.email}
       >
-        <StatsBar
-          active={tab === 'Deliveries' ? status : undefined}
-          onPick={(s) => {
-            setStatus(s);
-            if (s !== undefined) navigate(routeHref({ name: 'app', page: 'Deliveries' }));
-          }}
-        />
+        <StatsBar active={tab === 'Deliveries' ? status : undefined} onPick={setStatus} />
         {tab === 'Events' && <Events />}
         {tab === 'Deliveries' && <Deliveries status={status} onStatus={setStatus} />}
         {tab === 'Sources' && <Sources />}
