@@ -81,6 +81,7 @@ export function Showcase() {
           <span className="live">
             <span className="dot" /> Live, every 3 s
           </span>
+          <a href="/docs">Docs</a>
           <Link className="btn" href="/events">
             {getKey() !== '' || hasSignedInBefore() ? 'Dashboard' : 'Sign in'}
           </Link>

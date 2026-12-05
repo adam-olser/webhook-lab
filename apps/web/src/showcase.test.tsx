@@ -112,6 +112,7 @@ describe('Showcase', () => {
     renderIt();
     expect(await screen.findByText('Live, every 3 s')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/events');
+    expect(screen.getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe('/docs');
   });
 
   it('breaks deliveries down by status, every status listed', async () => {

@@ -1,0 +1,47 @@
+# Self-hosting
+
+Webhook Lab runs as four small services: the API (which also serves the dashboard and these docs), a worker that sends deliveries, PostgreSQL 18 and Redis 8. PostgreSQL holds all state; Redis only moves delivery ids to the worker.
+
+## Locally
+
+You need Node 24, pnpm 10 and Docker.
+
+```bash
+pnpm install
+pnpm bootstrap     # creates .env, starts postgres and redis, runs migrations
+pnpm seed          # a demo user, source, endpoint and subscription; prints an API key and an ingest URL
+pnpm dev           # api :3000, worker, dashboard :5173 and a demo receiver :4000
+```
+
+Open the dashboard, paste the API key, and send the `curl` command that `pnpm seed` printed. The event appears under Events with its delivery and attempts. Run `pnpm receiver 4000 503` to make the demo receiver fail and watch the retries.
+
+## On one server
+
+The production stack is one Docker Compose file: Caddy (which gets and renews the HTTPS certificate by itself), the API, the worker, PostgreSQL and Redis. It is built to fit a single small virtual machine. Images are built by CI and the server pulls a tagged version.
+
+The settings you must provide:
+
+| Setting | What it is |
+| --- | --- |
+| `DOMAIN` | The public host name. Its DNS must point at the server before the first start. |
+| `POSTGRES_PASSWORD` | A long random password for the database. |
+| `API_KEY_HASH_SECRET` | At least 32 random characters. API keys are stored as keyed hashes made with it. |
+| `ENCRYPTION_KEY` | Exactly 32 random bytes, base64. It encrypts every stored signing secret. Losing it makes those secrets unreadable, so back it up. |
+
+Optional settings:
+
+| Setting | What it does |
+| --- | --- |
+| `PUBLIC_SOURCE_IDS` | Comma-separated source ids whose aggregate numbers the public page shows. Empty turns the public view off. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `PUBLIC_URL` | Sign in to the dashboard with GitHub. All three or none. |
+| `ALLOW_KEY_LOGIN` | Set to `false`, once GitHub sign-in works, to hide the paste-a-key option. |
+| `DELIVERY_MAX_ATTEMPTS`, `RETRY_BASE_MS`, `RETRY_AFTER_MAX_MS`, `DELIVERY_TIMEOUT_MS` | The retry policy and the time a delivery may take. |
+| `RETENTION_DAYS` | How long events are kept. Older ones are removed by the retention job. |
+
+## Users and keys
+
+A user exists only because an operator made one. A key script creates API keys for an existing user, and creates a user only when asked to explicitly, so a mistyped address cannot create an empty account. GitHub sign-in is linked to an existing user by its numeric GitHub id; signing in never creates a user.
+
+## Keeping it healthy
+
+The API and the worker each expose Prometheus metrics on a port that is not public. Postgres should be backed up; losing the database loses the stored events and secrets. Test your restore.

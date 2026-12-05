@@ -24,6 +24,12 @@ beforeAll(() => {
   mkdirSync(join(webRoot, 'assets'));
   writeFileSync(join(webRoot, 'index.html'), '<!doctype html><title>Webhook Lab</title>');
   writeFileSync(join(webRoot, 'assets', 'app-abc123.js'), 'console.log(1)');
+  mkdirSync(join(webRoot, 'docs', 'getting-started'), { recursive: true });
+  writeFileSync(join(webRoot, 'docs', 'index.html'), '<!doctype html><title>Docs index</title>');
+  writeFileSync(
+    join(webRoot, 'docs', 'getting-started', 'index.html'),
+    '<!doctype html><title>Getting started</title>',
+  );
 });
 afterEach(async () => {
   await app.close();
@@ -109,6 +115,25 @@ describe('serving the web build', () => {
     });
     expect(json.statusCode).toBe(404);
     expect((await web.inject({ method: 'POST', url: '/events' })).statusCode).toBe(404);
+  });
+
+  it.each([
+    ['/docs', 'Docs index'],
+    ['/docs/', 'Docs index'],
+    ['/docs/getting-started', 'Getting started'],
+    ['/docs/getting-started/', 'Getting started'],
+  ])('serves the docs page at %s, with or without the trailing slash', async (url, title) => {
+    const res = await make(true).inject({ method: 'GET', url });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain(title);
+    expect(res.headers['cache-control']).toBe('no-cache');
+  });
+
+  it('keeps a JSON 404 for a docs page that does not exist, and ignores odd names', async () => {
+    const web = make(true);
+    for (const url of ['/docs/missing', '/docs/..%2Fassets', '/docs/getting-started/extra'])
+      expect((await web.inject({ method: 'GET', url })).statusCode).toBe(404);
   });
 
   it('serves nothing when no web root is configured', async () => {

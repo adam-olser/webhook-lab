@@ -87,8 +87,8 @@ OpenAPI document. Source in `apps/web/docs/*.md`, built to `dist/docs/<page>.htm
 | F1 | Router, flat addresses, server fallback, redirects, smoke check (#42) | in review |
 | R2 | State in the address: period, range, filters, event path, delivery status (#44, stacked on #42) | in review |
 | R3 | Deliveries takes a time range (API and page), so the period carries between Events and Deliveries | planned |
-| S1 | Showcase: histogram, honest note, links, preview image | planned |
-| D1 | Docs build and the first pages | planned |
+| S1 | Showcase: say why attempts fail (repo is private, so no source link) | in review |
+| D1 | Docs build and the first pages | in review |
 | O1 | Checklist, Send test event, snippets | planned |
 | D2 | API reference page | planned |
 

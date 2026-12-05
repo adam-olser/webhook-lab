@@ -18,6 +18,9 @@ page=$(curl -fsS "$base/") || { echo 'dashboard request failed' >&2; exit 1; }
 # A dashboard address typed or shared directly must reach the app, not a 404.
 deep=$(curl -fsS "$base/events") || { echo 'deep link /events failed' >&2; exit 1; }
 [[ "$deep" == *'<div id="root">'* ]] || { echo '/events did not load the app' >&2; exit 1; }
+# The docs are static pages built with the app; a broken docs build would otherwise go unseen.
+docs=$(curl -fsS "$base/docs/concepts") || { echo 'docs page /docs/concepts failed' >&2; exit 1; }
+[[ "$docs" == *'<title>Concepts'* ]] || { echo '/docs/concepts is not the docs page' >&2; exit 1; }
 spec=$(curl -fsS "$base/api/v1/openapi.json") || { echo 'openapi request failed' >&2; exit 1; }
 [[ "$spec" == *'"openapi"'* ]] || { echo 'openapi document missing' >&2; exit 1; }
 # Unauthenticated management calls must be refused.

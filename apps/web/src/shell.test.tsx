@@ -71,6 +71,7 @@ describe('admin shell', () => {
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     expect(within(nav).getByText('Live, every 3 s')).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Public page' }).getAttribute('href')).toBe('/');
+    expect(within(nav).getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe('/docs');
     await userEvent.click(within(nav).getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByPlaceholderText('whk_...')).toBeTruthy();
   });
