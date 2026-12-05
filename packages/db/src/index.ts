@@ -5,6 +5,7 @@ export * from './sql/ingest';
 export * from './sql/work';
 export * from './sql/management';
 export * from './sql/inspection';
+export * from './sql/explorer';
 export * from './sql/outbox';
 export * from './sql/api-keys';
 export * from './sql/sessions';

@@ -112,7 +112,7 @@ export function buildApp({
   app.after(() => {
     const routes = [
       ...managementRoutes({ pool, encryptionKey, config }),
-      ...inspectionRoutes({ pool, queue, config }),
+      ...inspectionRoutes({ pool, queue, config, clock }),
       ...apiKeyRoutes({ pool, pepper: apiKeyPepper }),
       ...sessionRoutes({ pool, clock }),
     ];

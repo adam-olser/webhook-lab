@@ -34,3 +34,4 @@ export {
   pkceChallenge,
 } from './shared/session';
 export * from './identity/index';
+export { MAX_BUCKETS, pickBucketSeconds } from './shared/time-buckets';
