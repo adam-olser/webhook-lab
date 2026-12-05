@@ -17,9 +17,10 @@ import {
 import { Histogram } from './Histogram';
 import { useSources } from './lookups';
 import { navigate, useRoute, useSearch } from './navigation';
+import { Onboarding } from './Onboarding';
 import { routeHref, type Route } from './router';
 import { parseExplorer, writeExplorer, type ExplorerState } from './url-state';
-import { Empty, GettingStarted, LoadError, Rel, ResultBadge, short, Skeleton } from './ui';
+import { Empty, LoadError, Rel, ResultBadge, short, Skeleton } from './ui';
 
 const eventPage = page(eventRow);
 const NO_FILTER: Selection = { types: [], sourceIds: [], results: [] };
@@ -84,6 +85,12 @@ export function Events() {
         `/events?limit=30&${filterQuery(sel, listRange())}${pageParam ? `&cursor=${pageParam}` : ''}`,
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  // Whether the account has ever received an event, whatever the range: only then is "nothing
+  // here" a sign that nothing is set up, rather than a quiet hour.
+  const ever = useQuery({
+    queryKey: ['events-ever'],
+    queryFn: () => api(eventPage, 'GET', '/events?limit=1'),
   });
   const events = q.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = sel.types.length + sel.sourceIds.length + sel.results.length > 0;
@@ -188,8 +195,8 @@ export function Events() {
             {q.isPending ? (
               <Skeleton />
             ) : events.length === 0 ? (
-              !filtered && brush === undefined && sources.loaded && sources.items.length === 0 ? (
-                <GettingStarted />
+              !filtered && brush === undefined && ever.data?.items.length === 0 ? (
+                <Onboarding />
               ) : (
                 <Empty>No events match. Try a longer time range, or clear a filter.</Empty>
               )

@@ -3,14 +3,14 @@ import {
   extractEventType,
   verifyWebhook,
   type Config,
-  type DeliveryId,
   type Queue,
 } from '@webhook-lab/core';
-import { findSourceByIngestKey, ingestEvent, markOutboxPublished, withTx } from '@webhook-lab/db';
+import { findSourceByIngestKey, ingestEvent, withTx } from '@webhook-lab/db';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { errorBody } from './error-handler';
 import type { ApiMetrics } from './metrics';
+import { publishDeliveries } from './publish';
 
 /** Allowlist only: signature headers and credentials are never stored (rules §3.19). */
 const STORED_HEADERS = [
@@ -128,18 +128,7 @@ export function registerIngest(
         return reply.code(200).send({ eventId: result.eventId, duplicate: true });
       }
 
-      // After commit: the fast path. A failed enqueue is logged; the outbox dispatcher and the
-      // sweeper recover it (ingest step 6).
-      const published: DeliveryId[] = [];
-      for (const id of result.deliveryIds) {
-        try {
-          await queue.enqueue(id);
-          published.push(id);
-        } catch (e: unknown) {
-          req.log.error({ err: e, deliveryId: id }, 'enqueue failed after commit');
-        }
-      }
-      await markOutboxPublished(pool, published).catch(() => undefined); // a miss only duplicates a job
+      await publishDeliveries({ pool, queue, log: req.log }, result.deliveryIds);
       return reply.code(202).send({ eventId: result.eventId });
     },
   );

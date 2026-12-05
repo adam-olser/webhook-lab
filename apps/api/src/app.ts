@@ -12,6 +12,7 @@ import { apiKeyRoutes } from './routes/api-keys';
 import { authConfigRoute, registerLogout, sessionRoutes, type LoginOptions } from './routes/auth';
 import { registerGithubAuth } from './routes/github-auth';
 import { inspectionRoutes } from './routes/inspection';
+import { testEventRoutes } from './routes/test-event';
 import { managementRoutes } from './routes/management';
 import { publicRoutes } from './routes/public';
 import { registerErrorHandler } from './error-handler';
@@ -113,6 +114,7 @@ export function buildApp({
     const routes = [
       ...managementRoutes({ pool, encryptionKey, config }),
       ...inspectionRoutes({ pool, queue, config, clock }),
+      ...testEventRoutes({ pool, queue, config, clock }),
       ...apiKeyRoutes({ pool, pepper: apiKeyPepper }),
       ...sessionRoutes({ pool, clock }),
     ];

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ToastProvider, useToast } from './toast';
-import { Badge, Empty, GettingStarted, Rel, successRate } from './ui';
+import { Badge, Empty, Rel, successRate } from './ui';
 
 afterEach(() => {
   cleanup();
@@ -82,15 +82,6 @@ describe('successRate', () => {
   it('is null while nothing has finished, so the UI shows a dash not 0%', () => {
     expect(successRate({ pending: 4 })).toBeNull();
     expect(successRate({})).toBeNull();
-  });
-});
-
-describe('GettingStarted', () => {
-  it('walks through the three setup steps', () => {
-    render(<GettingStarted />);
-    expect(screen.getByText(/Create a source/)).toBeTruthy();
-    expect(screen.getByText(/Create an endpoint/)).toBeTruthy();
-    expect(screen.getByText(/Send a test event/)).toBeTruthy();
   });
 });
 

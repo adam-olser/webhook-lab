@@ -250,29 +250,3 @@ export function Skeleton({ rows = 5 }: { rows?: number }) {
     </div>
   );
 }
-
-const STEPS = [
-  [
-    'Create a source',
-    'Sources tab. Each source gets its own ingest URL to give to Stripe, GitHub or your code.',
-  ],
-  ['Create an endpoint', 'Endpoints tab. This is where events are delivered, signed and retried.'],
-  ['Send a test event', 'POST JSON to the ingest URL, or run pnpm traffic to fill the dashboard.'],
-] as const;
-
-export function GettingStarted() {
-  return (
-    <div className="card onboarding">
-      <h2>Nothing received yet</h2>
-      <p className="muted">Three steps to your first delivery:</p>
-      <ol>
-        {STEPS.map(([title, text]) => (
-          <li key={title}>
-            <strong>{title}</strong>
-            <span className="muted">{text}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
