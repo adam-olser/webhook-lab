@@ -69,6 +69,10 @@ export const listDeliveries = (
     status?: string | undefined;
     endpointId?: string | undefined;
     eventId?: string | undefined;
+    /** Created at or after. */
+    from?: string | undefined;
+    /** Created before. */
+    to?: string | undefined;
   },
 ) =>
   page(
@@ -78,8 +82,16 @@ export const listDeliveries = (
     'deliveries',
     'created_at',
     `endpoint_id IN (SELECT id FROM endpoints WHERE user_id = $1)
-     AND ($2::text IS NULL OR status = $2) AND ($3::uuid IS NULL OR endpoint_id = $3) AND ($4::uuid IS NULL OR event_id = $4)`,
-    [userId, f.status ?? null, f.endpointId ?? null, f.eventId ?? null],
+     AND ($2::text IS NULL OR status = $2) AND ($3::uuid IS NULL OR endpoint_id = $3) AND ($4::uuid IS NULL OR event_id = $4)
+     AND ($5::timestamptz IS NULL OR created_at >= $5) AND ($6::timestamptz IS NULL OR created_at < $6)`,
+    [
+      userId,
+      f.status ?? null,
+      f.endpointId ?? null,
+      f.eventId ?? null,
+      f.from ?? null,
+      f.to ?? null,
+    ],
     limit,
     f.cursor,
     'createdAt',

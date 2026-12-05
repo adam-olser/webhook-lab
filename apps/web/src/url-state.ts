@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   DELIVERY_STATUSES,
+  type DeliveryStatus,
   RESULTS,
   WINDOW_KEYS,
   type Selection,
@@ -14,7 +15,7 @@ import {
  */
 
 /** The chart's range: the last so long, or an exact stretch (set by zooming in). */
-type View =
+export type View =
   | { readonly window: WindowKey }
   | { readonly range: { readonly from: string; readonly to: string } };
 
@@ -44,17 +45,28 @@ function every<T>(params: URLSearchParams, key: string, item: z.ZodType<T>): T[]
   return out;
 }
 
-export function parseExplorer(search: string): ExplorerState {
-  const q = new URLSearchParams(search);
+function parseView(q: URLSearchParams): View {
   const start = instant.safeParse(q.get('start'));
   const end = instant.safeParse(q.get('end'));
   const named = period.safeParse(q.get('period'));
-  const view: View =
-    start.success && end.success && Date.parse(start.data) < Date.parse(end.data)
-      ? { range: { from: start.data, to: end.data } }
-      : { window: named.success ? named.data : DEFAULT_WINDOW };
+  return start.success && end.success && Date.parse(start.data) < Date.parse(end.data)
+    ? { range: { from: start.data, to: end.data } }
+    : { window: named.success ? named.data : DEFAULT_WINDOW };
+}
+
+function writeView(q: URLSearchParams, view: View): void {
+  if ('range' in view) {
+    q.set('start', view.range.from);
+    q.set('end', view.range.to);
+  } else if (view.window !== DEFAULT_WINDOW) {
+    q.set('period', view.window);
+  }
+}
+
+export function parseExplorer(search: string): ExplorerState {
+  const q = new URLSearchParams(search);
   return {
-    view,
+    view: parseView(q),
     selection: {
       types: every(q, 'type', type),
       sourceIds: every(q, 'source', source),
@@ -66,26 +78,35 @@ export function parseExplorer(search: string): ExplorerState {
 /** The query string for a state, `''` when it is the default, so a plain page has a plain address. */
 export function writeExplorer({ view, selection }: ExplorerState): string {
   const q = new URLSearchParams();
-  if ('range' in view) {
-    q.set('start', view.range.from);
-    q.set('end', view.range.to);
-  } else if (view.window !== DEFAULT_WINDOW) {
-    q.set('period', view.window);
-  }
+  writeView(q, view);
   for (const t of selection.types) q.append('type', t);
   for (const s of selection.sourceIds) q.append('source', s);
   for (const r of selection.results) q.append('result', r);
   return withQuestionMark(q);
 }
 
-export function parseStatus(search: string): string | undefined {
-  const parsed = status.safeParse(new URLSearchParams(search).get('status'));
-  return parsed.success ? parsed.data : undefined;
+export interface DeliveriesState {
+  readonly view: View;
+  readonly status: DeliveryStatus | undefined;
 }
 
-export function writeStatus(value: string | undefined): string {
+export function parseDeliveries(search: string): DeliveriesState {
+  const q = new URLSearchParams(search);
+  const parsed = status.safeParse(q.get('status'));
+  return { view: parseView(q), status: parsed.success ? parsed.data : undefined };
+}
+
+export function writeDeliveries({ view, status: picked }: DeliveriesState): string {
   const q = new URLSearchParams();
-  if (value !== undefined) q.set('status', value);
+  writeView(q, view);
+  if (picked !== undefined) q.set('status', picked);
+  return withQuestionMark(q);
+}
+
+/** Just the range, so it can follow you from one page to another. */
+export function writeRange(view: View): string {
+  const q = new URLSearchParams();
+  writeView(q, view);
   return withQuestionMark(q);
 }
 

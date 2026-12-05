@@ -38,6 +38,7 @@ export const DELIVERY_STATUSES = [
   'failed',
   'cancelled',
 ] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 
 export interface Selection {
   readonly types: readonly string[];

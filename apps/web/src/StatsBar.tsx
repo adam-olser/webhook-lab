@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, stats } from './api';
+import type { DeliveryStatus } from './explorer-model';
 import { StatusGlyph, STATUSES, successRate } from './ui';
 
 const nf = new Intl.NumberFormat('en-US');
@@ -8,8 +9,8 @@ export function StatsBar({
   active,
   onPick,
 }: {
-  active: string | undefined;
-  onPick: (s: string | undefined) => void;
+  active: DeliveryStatus | undefined;
+  onPick: (s: DeliveryStatus | undefined) => void;
 }) {
   const q = useQuery({ queryKey: ['stats'], queryFn: () => api(stats, 'GET', '/stats') });
   const d = q.data?.deliveries ?? {};

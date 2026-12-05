@@ -1,9 +1,14 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { api, delivery, page, type Delivery } from './api';
 import { Attempts } from './Attempts';
 import { useToast } from './toast';
+import { lastRange, type Range } from './explorer-model';
 import { useEndpoints, useSources } from './lookups';
+import { navigate, useSearch } from './navigation';
+import { PeriodSwitch, RangeChip } from './PeriodSwitch';
+import { routeHref } from './router';
+import { parseDeliveries, writeDeliveries, type DeliveriesState } from './url-state';
 import { Badge, Empty, LoadError, Rel, short, Skeleton } from './ui';
 
 const deliveryPage = page(delivery);
@@ -105,26 +110,35 @@ function DeliveryTable({
   );
 }
 
-export function Deliveries({
-  status,
-  onStatus,
-}: {
-  status: string | undefined;
-  onStatus: (s: string | undefined) => void;
-}) {
+export function Deliveries() {
   const [endpointId, setEndpointId] = useState('');
+  const search = useSearch();
+  const { view, status } = useMemo(() => parseDeliveries(search), [search]);
   const endpoints = useEndpoints();
   const names = endpoints.names;
   const sourceNames = useSources().names;
+
+  // A relative range is worked out when the request is made, so polling slides it along without
+  // changing what the query is called.
+  const range = (): Range => ('range' in view ? view.range : lastRange(view.window, Date.now()));
+  const viewKey = 'range' in view ? `${view.range.from}/${view.range.to}` : view.window;
+  const go = (next: DeliveriesState) => {
+    navigate(`${routeHref({ name: 'app', page: 'Deliveries' })}${writeDeliveries(next)}`, {
+      replace: true,
+    });
+  };
+
   const q = useInfiniteQuery({
-    queryKey: ['deliveries', status, endpointId],
+    queryKey: ['deliveries', viewKey, status, endpointId],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      api(
+    queryFn: ({ pageParam }) => {
+      const r = range();
+      return api(
         deliveryPage,
         'GET',
-        `/deliveries?limit=50${status ? `&status=${status}` : ''}${endpointId ? `&endpointId=${endpointId}` : ''}${pageParam ? `&cursor=${pageParam}` : ''}`,
-      ),
+        `/deliveries?limit=50&from=${encodeURIComponent(r.from)}${r.to ? `&to=${encodeURIComponent(r.to)}` : ''}${status ? `&status=${status}` : ''}${endpointId ? `&endpointId=${endpointId}` : ''}${pageParam ? `&cursor=${pageParam}` : ''}`,
+      );
+    },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const rows = q.data?.pages.flatMap((p) => p.items) ?? [];
@@ -154,20 +168,33 @@ export function Deliveries({
             <button
               className="btn small"
               onClick={() => {
-                onStatus(undefined);
+                go({ view, status: undefined });
               }}
             >
               Show all
             </button>
           </>
         )}
+        <span className="grow" />
+        <RangeChip
+          view={view}
+          onReset={() => {
+            go({ view: { window: '24h' }, status });
+          }}
+        />
+        <PeriodSwitch
+          view={view}
+          onPick={(w) => {
+            go({ view: { window: w }, status });
+          }}
+        />
       </div>
       {q.isError ? (
         <LoadError error={q.error} what="deliveries" />
       ) : q.isPending ? (
         <Skeleton />
       ) : rows.length === 0 ? (
-        <Empty>No deliveries{status ? ` with status "${status}"` : ''}.</Empty>
+        <Empty>No deliveries{status ? ` with status "${status}"` : ''} in this time range.</Empty>
       ) : (
         <DeliveryTable rows={rows} names={names} sourceNames={sourceNames} />
       )}

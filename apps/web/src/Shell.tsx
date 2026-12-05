@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Link } from './navigation';
+import { Link, useSearch } from './navigation';
 import { PAGES, routeHref, type Page } from './router';
+import { parseDeliveries, writeRange } from './url-state';
 import { Logo } from './ui';
 
 const ABOUT: Record<Page, string> = {
@@ -36,6 +37,10 @@ export function AdminShell({
   account?: string | undefined;
   children: ReactNode;
 }) {
+  // The time range follows you between Events and Deliveries, which both read it.
+  const search = useSearch();
+  const carry =
+    page === 'Events' || page === 'Deliveries' ? writeRange(parseDeliveries(search).view) : '';
   return (
     <div className="shell">
       <nav className="rail" aria-label="Main">
@@ -48,7 +53,7 @@ export function AdminShell({
             <Link
               key={p}
               className="rail-item"
-              href={routeHref({ name: 'app', page: p })}
+              href={`${routeHref({ name: 'app', page: p })}${p === 'Events' || p === 'Deliveries' ? carry : ''}`}
               current={p === page}
             >
               <svg

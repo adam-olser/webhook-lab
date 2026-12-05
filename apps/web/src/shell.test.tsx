@@ -27,8 +27,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderApp = () => {
-  window.history.replaceState(null, '', '/events');
+const renderApp = (path = '/events') => {
+  window.history.replaceState(null, '', path);
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -74,6 +74,40 @@ describe('admin shell', () => {
     expect(within(nav).getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe('/docs');
     await userEvent.click(within(nav).getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByPlaceholderText('whk_...')).toBeTruthy();
+  });
+});
+
+describe('the time range in the rail', () => {
+  const href = (nav: HTMLElement, name: string) =>
+    within(nav).getByRole('link', { name }).getAttribute('href');
+
+  it('follows you from Events to Deliveries, without the filters', async () => {
+    renderApp('/events?period=6h&type=qr.failed');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(href(nav, 'Deliveries')).toBe('/deliveries?period=6h');
+    expect(href(nav, 'Events')).toBe('/events?period=6h');
+    expect(href(nav, 'Sources')).toBe('/sources');
+  });
+
+  it('follows you back, without the status', async () => {
+    renderApp('/deliveries?period=7d&status=failed');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(href(nav, 'Events')).toBe('/events?period=7d');
+  });
+
+  it('carries an exact range too', async () => {
+    renderApp('/events?start=2026-06-01T10:00:00.000Z&end=2026-06-01T11:00:00.000Z');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(href(nav, 'Deliveries')).toBe(
+      '/deliveries?start=2026-06-01T10:00:00.000Z&end=2026-06-01T11:00:00.000Z',
+    );
+  });
+
+  it('is not carried from a page that has no range, and the default is not written', async () => {
+    renderApp('/sources?period=6h');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(href(nav, 'Events')).toBe('/events');
+    expect(href(nav, 'Deliveries')).toBe('/deliveries');
   });
 });
 
