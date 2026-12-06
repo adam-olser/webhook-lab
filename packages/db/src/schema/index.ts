@@ -263,3 +263,20 @@ export const outboxMessages = pgTable(
       .where(sql`${t.publishedAt} IS NULL`),
   ],
 );
+
+/** A command-line login waiting for a person to approve it in the dashboard (RFC 8628 shaped). */
+export const deviceCodes = pgTable('device_codes', {
+  id: id(),
+  /** SHA-256 of the secret the device polls with. */
+  deviceHash: text('device_hash').notNull().unique(),
+  /** What the person types: 8 characters, no dash. */
+  userCode: text('user_code').notNull().unique(),
+  /** What the device calls itself, shown to the person who approves. */
+  deviceName: text('device_name').notNull(),
+  /** Set when approved. */
+  userId: uuid('user_id').references(() => users.id),
+  /** The new API key, encrypted, until the device collects it once. */
+  keyEncrypted: text('key_encrypted'),
+  expiresAt: ts('expires_at').notNull(),
+  createdAt: createdAt(),
+});

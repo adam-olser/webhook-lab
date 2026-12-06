@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { api, apiKeyRow, sessionRow } from './api';
+import { CliApproval } from './CliApproval';
 import { DeleteAccount } from './DeleteAccount';
 import { useSignOut } from './session';
 import { useToast } from './toast';
@@ -141,6 +142,7 @@ export function Access() {
           ))}
         </ul>
       </section>
+      <CliApproval />
       <DeleteAccount />
     </div>
   );

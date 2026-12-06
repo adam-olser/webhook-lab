@@ -1,5 +1,10 @@
 import { SESSION } from '@webhook-lab/core';
-import { deleteStaleSessions, purgeOldEvents, type Queryable } from '@webhook-lab/db';
+import {
+  deleteStaleSessions,
+  purgeDeviceCodes,
+  purgeOldEvents,
+  type Queryable,
+} from '@webhook-lab/db';
 
 /**
  * Daily; the only place history is hard-deleted besides deleting an account. Accounts with limits
@@ -19,6 +24,9 @@ export function startRetention(
     };
     purgeOldEvents(pool, days, limitedDays).then((n) => {
       log('retention purge', { removedEvents: n });
+    }, failed);
+    purgeDeviceCodes(pool, now()).then((n) => {
+      log('retention purge', { removedDeviceCodes: n });
     }, failed);
     // Expired, idle for the idle limit, or revoked for more than a day. Independent of the events.
     const t = now();
