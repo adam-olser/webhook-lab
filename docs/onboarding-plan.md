@@ -1,6 +1,6 @@
 # Onboarding plan
 
-Status: proposed. Nothing here is built; the decisions in section 7 come first.
+Status: in progress. Q1 and L1 are built (a first slice of L1: the caps, not yet retention or account deletion); the rest is proposed. The decisions are in section 7.
 
 ## 1. Who we are onboarding
 
