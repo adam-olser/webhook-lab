@@ -1,5 +1,5 @@
 import { AppError, sourceIdSchema, type Config, type Queue } from '@webhook-lab/core';
-import { getSource, ingestEvent, withTx } from '@webhook-lab/db';
+import { dailyEventsAllowed, getSource, ingestEvent, withTx } from '@webhook-lab/db';
 import type pg from 'pg';
 import { z } from 'zod';
 import { publishDeliveries } from '../publish';
@@ -16,7 +16,7 @@ const TEST_EVENT_TYPE = 'webhook-lab.test';
 export function testEventRoutes(d: {
   readonly pool: pg.Pool;
   readonly queue: Queue;
-  readonly config: Pick<Config, 'DELIVERY_MAX_ATTEMPTS'>;
+  readonly config: Pick<Config, 'DELIVERY_MAX_ATTEMPTS' | 'LIMIT_EVENTS_PER_DAY'>;
   readonly clock: () => number;
 }): Route[] {
   return [
@@ -30,6 +30,8 @@ export function testEventRoutes(d: {
       handler: async ({ params, userId, req }) => {
         if ((await getSource(d.pool, userId, params.sourceId)) === undefined)
           throw new AppError('NOT_FOUND');
+        if (!(await dailyEventsAllowed(d.pool, params.sourceId, d.config.LIMIT_EVENTS_PER_DAY)))
+          throw new AppError('DAILY_LIMIT_REACHED', { max: d.config.LIMIT_EVENTS_PER_DAY });
         const payload = {
           type: TEST_EVENT_TYPE,
           message: 'A test event sent from the dashboard',

@@ -27,6 +27,8 @@ const updatedAt = () => ts('updated_at').notNull().defaultNow();
 export const users = pgTable('users', {
   id: id(),
   email: text().notNull().unique(),
+  /** The operator's account: the per-account limits do not apply to it. */
+  unlimited: boolean().notNull().default(false),
   createdAt: createdAt(),
 });
 

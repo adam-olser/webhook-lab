@@ -210,6 +210,10 @@ describe('crash points', () => {
         INGRESS_BODY_LIMIT_BYTES: 1000,
         DELIVERY_MAX_ATTEMPTS: 8,
         ALLOW_PRIVATE_DESTINATIONS: true,
+        LIMIT_SOURCES: 1000,
+        LIMIT_ENDPOINTS: 1000,
+        LIMIT_API_KEYS: 1000,
+        LIMIT_EVENTS_PER_DAY: 1_000_000,
       },
     });
     redisDown = true;

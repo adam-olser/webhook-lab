@@ -1,6 +1,9 @@
 import { AppError, ERROR_CODES } from '@webhook-lab/core';
 import type { FastifyInstance } from 'fastify';
 
+/** When a client that hit the daily cap should try again (the cap is a rolling day). */
+export const DAILY_LIMIT_RETRY_SECONDS = '3600';
+
 export const errorBody = (code: string, requestId: string) => ({ error: { code, requestId } });
 
 export function registerErrorHandler(app: FastifyInstance): void {
@@ -13,6 +16,8 @@ export function registerErrorHandler(app: FastifyInstance): void {
           ...(err.details === undefined ? {} : { details: err.details }),
         },
       };
+      if (err.code === 'DAILY_LIMIT_REACHED')
+        void reply.header('retry-after', DAILY_LIMIT_RETRY_SECONDS);
       return reply.code(ERROR_CODES[err.code]).send(body);
     }
     const status =

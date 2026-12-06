@@ -50,6 +50,10 @@ export interface AppDeps {
     | 'INGRESS_BODY_LIMIT_BYTES'
     | 'DELIVERY_MAX_ATTEMPTS'
     | 'ALLOW_PRIVATE_DESTINATIONS'
+    | 'LIMIT_SOURCES'
+    | 'LIMIT_ENDPOINTS'
+    | 'LIMIT_API_KEYS'
+    | 'LIMIT_EVENTS_PER_DAY'
   >;
   /** Tests capture log lines here. */
   readonly logStream?: { write(line: string): void };
@@ -115,7 +119,7 @@ export function buildApp({
       ...managementRoutes({ pool, encryptionKey, config }),
       ...inspectionRoutes({ pool, queue, config, clock }),
       ...testEventRoutes({ pool, queue, config, clock }),
-      ...apiKeyRoutes({ pool, pepper: apiKeyPepper }),
+      ...apiKeyRoutes({ pool, pepper: apiKeyPepper, config }),
       ...sessionRoutes({ pool, clock }),
     ];
     registerRoutes(
