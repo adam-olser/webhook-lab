@@ -82,6 +82,9 @@ export function Showcase() {
             <span className="dot" /> Live, every 3 s
           </span>
           <a href="/docs">Docs</a>
+          <a href="https://github.com/adam-olser/webhook-lab" rel="noopener noreferrer">
+            Source
+          </a>
           <Link className="btn" href="/events">
             {getKey() !== '' || hasSignedInBefore() ? 'Dashboard' : 'Sign in'}
           </Link>
