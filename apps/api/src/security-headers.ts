@@ -9,7 +9,7 @@ import type { FastifyInstance } from 'fastify';
 export const CSP = [
   "default-src 'self'",
   "connect-src 'self'",
-  "img-src 'self' data:",
+  "img-src 'self' data: https://avatars.githubusercontent.com",
   "font-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "base-uri 'none'",

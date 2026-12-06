@@ -37,6 +37,20 @@ export async function linkIdentity(
   return rows.length > 0 ? 'linked' : 'already_linked';
 }
 
+/** The GitHub account an account signs in with, if any: for its picture on the dashboard. */
+export async function findGithubSubject(
+  db: Queryable,
+  userId: string,
+): Promise<string | undefined> {
+  const [row] = await select(
+    db,
+    z.object({ subject: z.string() }),
+    `SELECT subject FROM user_identities WHERE user_id = $1 AND provider = 'github' ORDER BY created_at LIMIT 1`,
+    [userId],
+  );
+  return row?.subject;
+}
+
 export async function unlinkIdentity(
   db: Queryable,
   provider: string,

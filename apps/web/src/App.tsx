@@ -94,6 +94,7 @@ export function App() {
           void signOut();
         }}
         account={auth.email}
+        avatarUrl={auth.avatarUrl}
       >
         <StatsBar active={tab === 'Deliveries' ? status : undefined} onPick={setStatus} />
         {tab === 'Events' && <Events />}

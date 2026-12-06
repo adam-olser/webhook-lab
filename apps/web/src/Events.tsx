@@ -137,6 +137,9 @@ export function Events() {
             onPick={(w) => {
               go({ view: { window: w }, selection: sel });
             }}
+            onRange={(r) => {
+              go({ view: { range: r }, selection: sel });
+            }}
           />
         </div>
 

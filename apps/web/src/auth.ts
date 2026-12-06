@@ -7,7 +7,7 @@ const HINT = 'webhook-lab-signed-in';
 const authConfig = z.object({ github: z.boolean(), keyLogin: z.boolean() });
 export type AuthConfig = z.infer<typeof authConfig>;
 const whoAmI = z.object({
-  user: z.object({ id: z.string(), email: z.string() }),
+  user: z.object({ id: z.string(), email: z.string(), avatarUrl: z.string().nullable() }),
   via: z.enum(['session', 'key']),
 });
 type Who = z.infer<typeof whoAmI>;
@@ -26,7 +26,7 @@ export const forgetSignedIn = (): void => {
 
 export type Auth =
   | { status: 'loading' }
-  | { status: 'in'; via: 'key' | 'session'; email?: string }
+  | { status: 'in'; via: 'key' | 'session'; email?: string; avatarUrl?: string }
   | { status: 'out'; config: AuthConfig };
 
 /**
@@ -71,7 +71,12 @@ export function useAuth({ key, admin }: { key: string; admin: boolean }): Auth {
   if (!ask) return { status: 'out', config: FALLBACK };
   if (session.data === undefined) return { status: 'loading' };
   if (session.data !== null)
-    return { status: 'in', via: session.data.via, email: session.data.user.email };
+    return {
+      status: 'in',
+      via: session.data.via,
+      email: session.data.user.email,
+      ...(session.data.user.avatarUrl === null ? {} : { avatarUrl: session.data.user.avatarUrl }),
+    };
   if (config.data === undefined) return { status: 'loading' };
   return { status: 'out', config: config.data };
 }

@@ -1,27 +1,79 @@
-import { WINDOW_KEYS, type WindowKey } from './explorer-model';
+import { useState } from 'react';
+import { WINDOW_KEYS, type Range, type WindowKey } from './explorer-model';
 import type { View } from './url-state';
 
-/** The 1h, 6h, 24h, 7d buttons. None is pressed while an exact range is shown. */
+/** A time from a `datetime-local` input, in the browser's zone, as an ISO instant. */
+const instant = (local: string): number => new Date(local).getTime();
+
+/**
+ * The time range: 1h, 6h, 24h and 7d with one click, or **Custom** for an exact start and end.
+ * None of the buttons is pressed while an exact range is shown.
+ */
 export function PeriodSwitch({
   view,
   onPick,
+  onRange,
 }: {
   view: View;
   onPick: (window: WindowKey) => void;
+  onRange: (range: Required<Range>) => void;
 }) {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const valid = from !== '' && to !== '' && instant(from) < instant(to);
   return (
-    <div className="seg-control" role="group" aria-label="Time range">
-      {WINDOW_KEYS.map((w) => (
-        <button
-          key={w}
-          aria-pressed={'window' in view && view.window === w}
-          onClick={() => {
-            onPick(w);
+    <div className="range-picker">
+      <div className="seg-control" role="group" aria-label="Time range">
+        {WINDOW_KEYS.map((w) => (
+          <button
+            key={w}
+            aria-pressed={'window' in view && view.window === w}
+            onClick={() => {
+              onPick(w);
+            }}
+          >
+            {w}
+          </button>
+        ))}
+      </div>
+      <details className="range-custom">
+        <summary className="btn small">Custom</summary>
+        <form
+          className="range-form card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid)
+              onRange({
+                from: new Date(instant(from)).toISOString(),
+                to: new Date(instant(to)).toISOString(),
+              });
           }}
         >
-          {w}
-        </button>
-      ))}
+          <label>
+            <span className="label">From</span>
+            <input
+              type="datetime-local"
+              value={from}
+              onChange={(e) => {
+                setFrom(e.target.value);
+              }}
+            />
+          </label>
+          <label>
+            <span className="label">To</span>
+            <input
+              type="datetime-local"
+              value={to}
+              onChange={(e) => {
+                setTo(e.target.value);
+              }}
+            />
+          </label>
+          <button className="btn primary small" disabled={!valid}>
+            Apply
+          </button>
+        </form>
+      </details>
     </div>
   );
 }

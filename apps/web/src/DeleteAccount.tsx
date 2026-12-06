@@ -22,7 +22,7 @@ export function DeleteAccount() {
   return (
     <section>
       <h2 className="section-title">Delete account</h2>
-      <div className="card">
+      <div className="card panel">
         <p className="muted">
           This removes your sources, endpoints, events, deliveries and keys, and signs you out. It
           cannot be undone.
@@ -30,23 +30,25 @@ export function DeleteAccount() {
         <label htmlFor="confirm-delete" className="label">
           Type <strong>{PHRASE}</strong> to confirm
         </label>
-        <input
-          id="confirm-delete"
-          value={typed}
-          autoComplete="off"
-          onChange={(e) => {
-            setTyped(e.target.value);
-          }}
-        />{' '}
-        <button
-          className="btn danger"
-          disabled={typed !== PHRASE || remove.isPending}
-          onClick={() => {
-            remove.mutate();
-          }}
-        >
-          Delete my account
-        </button>
+        <div className="panel-row">
+          <input
+            id="confirm-delete"
+            value={typed}
+            autoComplete="off"
+            onChange={(e) => {
+              setTyped(e.target.value);
+            }}
+          />
+          <button
+            className="btn danger"
+            disabled={typed !== PHRASE || remove.isPending}
+            onClick={() => {
+              remove.mutate();
+            }}
+          >
+            Delete my account
+          </button>
+        </div>
       </div>
     </section>
   );

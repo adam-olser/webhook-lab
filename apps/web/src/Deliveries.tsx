@@ -187,6 +187,9 @@ export function Deliveries() {
           onPick={(w) => {
             go({ view: { window: w }, status });
           }}
+          onRange={(r) => {
+            go({ view: { range: r }, status });
+          }}
         />
       </div>
       {q.isError ? (

@@ -65,14 +65,15 @@ describe('admin shell', () => {
     expect(screen.getByRole('link', { name: 'Events' }).getAttribute('aria-current')).toBeNull();
   });
 
-  it('keeps the live indicator, the public page link and sign out in the rail', async () => {
+  it('keeps the live indicator, the public page link and sign out in the top bar', async () => {
     window.history.replaceState(null, '', '/events');
     renderApp();
-    const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByText('Live, every 3 s')).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'Public page' }).getAttribute('href')).toBe('/');
-    expect(within(nav).getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe('/docs');
-    await userEvent.click(within(nav).getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('navigation', { name: 'Main' });
+    const bar = within(screen.getByRole('banner'));
+    expect(bar.getByText('Live, every 3 s')).toBeTruthy();
+    expect(bar.getByRole('link', { name: 'Public page' }).getAttribute('href')).toBe('/');
+    expect(bar.getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe('/docs');
+    await userEvent.click(bar.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByPlaceholderText('whk_...')).toBeTruthy();
   });
 });
