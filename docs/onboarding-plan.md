@@ -1,6 +1,6 @@
 # Onboarding plan
 
-Status: in progress. Built: Q1, L1 (with retention and account deletion), S1 (open sign-up, closed by default), P1 (command-line login) and P2 (the package). Not built: H1. Publishing to npm needs your npm account. The decisions are in section 7.
+Status: in progress. Built: Q1, L1 (with retention and account deletion), S1 (open sign-up, closed by default), P1 (command-line login) and P2 (the package). H1 (the Docker quickstart) is built too. Publishing to npm needs your npm account. The decisions are in section 7.
 
 ## 1. Who we are onboarding
 
