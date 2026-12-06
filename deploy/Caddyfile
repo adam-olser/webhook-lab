@@ -7,6 +7,11 @@
 	header Strict-Transport-Security "max-age=31536000"
 
 	handle {
-		reverse_proxy api:3000
+		# A deploy replaces the api container, which takes a few seconds. Hold the request and retry
+		# for up to 20 s, so a sender such as qr-studio gets a slow answer instead of a 502 or 503.
+		reverse_proxy api:3000 {
+			lb_try_duration 20s
+			lb_try_interval 500ms
+		}
 	}
 }
