@@ -39,7 +39,12 @@ const deps: WorkerDeps = {
 const consumer = startConsumer(connection, (id) => processDelivery(deps, id));
 const stopSweeper = startSweeper(deps, deps.log);
 const stopDispatcher = startDispatcher(deps, deps.log);
-const stopRetention = startRetention(pool, config.RETENTION_DAYS, deps.log);
+const stopRetention = startRetention(
+  pool,
+  config.RETENTION_DAYS,
+  config.LIMIT_RETENTION_DAYS,
+  deps.log,
+);
 
 const shutdown = (): void => {
   stopSweeper();

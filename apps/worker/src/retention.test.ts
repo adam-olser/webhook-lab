@@ -30,7 +30,7 @@ describe('retention', () => {
   it('also clears out stale sessions: expired, idle for 7 days, or long revoked', async () => {
     const { db, calls } = fakeDb();
     const log = vi.fn();
-    const stop = startRetention(db, 30, log, 1000, () => NOW);
+    const stop = startRetention(db, 30, 7, log, 1000, () => NOW);
     await vi.advanceTimersByTimeAsync(1000);
     stop();
     const sessions = calls.find((c) => c.text.includes('DELETE FROM sessions'));
@@ -44,7 +44,7 @@ describe('retention', () => {
   it('keeps purging events as before, and one failing purge does not stop the other', async () => {
     const { db, calls } = fakeDb('DELETE FROM sessions');
     const log = vi.fn();
-    const stop = startRetention(db, 30, log, 1000, () => NOW);
+    const stop = startRetention(db, 30, 7, log, 1000, () => NOW);
     await vi.advanceTimersByTimeAsync(1000);
     stop();
     expect(calls.some((c) => c.text.includes('events'))).toBe(true);
@@ -52,5 +52,14 @@ describe('retention', () => {
       'retention failed',
       expect.objectContaining({ err: 'DELETE FROM sessions down' }),
     );
+  });
+
+  it('purges the operator account at the long period and limited accounts at the short one', async () => {
+    const { db, calls } = fakeDb();
+    const stop = startRetention(db, 30, 7, vi.fn(), 1000, () => NOW);
+    await vi.advanceTimersByTimeAsync(1000);
+    stop();
+    const purge = calls.find((c) => c.text.includes('DELETE FROM events'));
+    expect(purge?.params).toEqual([30, 7]);
   });
 });

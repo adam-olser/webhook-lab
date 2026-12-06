@@ -9,6 +9,7 @@ export * from './sql/explorer';
 export * from './sql/outbox';
 export * from './sql/api-keys';
 export * from './sql/limits';
+export * from './sql/accounts';
 export * from './sql/sessions';
 export * from './sql/identities';
 export * from './sql/public';

@@ -8,6 +8,7 @@ import type pg from 'pg';
 import { createAuthenticator } from './auth';
 import { createApiMetrics, type ApiMetrics } from './metrics';
 import { buildOpenApi, registerRoutes } from './route';
+import { accountRoutes } from './routes/account';
 import { apiKeyRoutes } from './routes/api-keys';
 import { authConfigRoute, registerLogout, sessionRoutes, type LoginOptions } from './routes/auth';
 import { registerGithubAuth } from './routes/github-auth';
@@ -121,6 +122,7 @@ export function buildApp({
       ...testEventRoutes({ pool, queue, config, clock }),
       ...apiKeyRoutes({ pool, pepper: apiKeyPepper, config }),
       ...sessionRoutes({ pool, clock }),
+      ...accountRoutes({ pool }),
     ];
     registerRoutes(
       app,
