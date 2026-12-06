@@ -43,6 +43,21 @@ describe('WebhookLab.send', () => {
     expect(new Headers(calls[1]?.init?.headers).get('content-type')).toBe('application/json');
   });
 
+  it('copes with any number of slashes at the end of the address', async () => {
+    const fetchFake = vi.fn((url: string | URL | Request) =>
+      Promise.resolve(json({ ...sources, url: urlOf(url) })),
+    );
+    const lab = new WebhookLab({
+      baseUrl: `https://lab.example.org${'/'.repeat(5000)}`,
+      apiKey: 'k',
+      fetch: fetchFake,
+    });
+    await lab.send('orders', {});
+    expect(urlOf(fetchFake.mock.calls[0]?.[0] ?? '')).toBe(
+      'https://lab.example.org/api/v1/sources?limit=200',
+    );
+  });
+
   it('asks for the sources only once, however many events it sends', async () => {
     const { client, calls } = server();
     await client.send('orders', {});

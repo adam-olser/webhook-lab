@@ -1,5 +1,5 @@
 import { WebhookLabError } from './client.js';
-import { field, str } from './json.js';
+import { field, str, trimSlashes } from './json.js';
 
 export interface LoginOptions {
   readonly baseUrl: string;
@@ -28,7 +28,7 @@ async function post(http: typeof fetch, url: string, body: unknown): Promise<unk
 export async function deviceLogin(o: LoginOptions): Promise<string> {
   const http = o.fetch ?? fetch;
   const sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-  const base = o.baseUrl.replace(/\/+$/, '');
+  const base = trimSlashes(o.baseUrl);
   const started = await post(http, `${base}/api/v1/cli/device`, { name: o.deviceName });
   const deviceCode = str(started, 'deviceCode');
   o.onCode({

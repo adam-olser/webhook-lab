@@ -1,4 +1,4 @@
-import { field, str } from './json.js';
+import { field, str, trimSlashes } from './json.js';
 
 export class WebhookLabError extends Error {
   constructor(
@@ -43,7 +43,7 @@ export class WebhookLab {
   constructor(private readonly o: ClientOptions) {
     this.http = o.fetch ?? fetch;
     this.sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-    this.base = o.baseUrl.replace(/\/+$/, '');
+    this.base = trimSlashes(o.baseUrl);
   }
 
   private async ingestKey(source: string): Promise<string> {

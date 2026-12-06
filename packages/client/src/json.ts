@@ -9,3 +9,10 @@ export const str = (o: unknown, key: string): string => {
   const v = field(o, key);
   return typeof v === 'string' ? v : '';
 };
+
+/** Without trailing slashes, by a plain loop: a regular expression for this can run slowly on long input. */
+export function trimSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '/') end--;
+  return text.slice(0, end);
+}
