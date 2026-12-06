@@ -82,8 +82,15 @@ describe('fetchUser', () => {
   const token = new Secret('gho_abc');
 
   it('asks the one user url with the token, and returns the id as a string', async () => {
-    fetchMock.mockReturnValue(reply({ id: 583231, login: 'octocat' }));
-    expect(await client.fetchUser(token)).toEqual({ ok: true, id: '583231', login: 'octocat' });
+    fetchMock.mockReturnValue(
+      reply({ id: 583231, login: 'octocat', created_at: '2011-01-25T18:44:36Z' }),
+    );
+    expect(await client.fetchUser(token)).toEqual({
+      ok: true,
+      id: '583231',
+      login: 'octocat',
+      createdAt: Date.parse('2011-01-25T18:44:36Z'),
+    });
     const { url, init } = call();
     expect(url).toBe('https://api.github.com/user');
     expect(init.method ?? 'GET').toBe('GET');
@@ -97,7 +104,9 @@ describe('fetchUser', () => {
     ['an unauthorised answer', () => reply({ message: 'Bad credentials' }, 401)],
     ['an id that is not a whole number', () => reply({ id: 'abc', login: 'x' })],
     ['an id of zero', () => reply({ id: 0, login: 'x' })],
-    ['a missing login', () => reply({ id: 5 })],
+    ['a missing login', () => reply({ id: 5, created_at: '2011-01-25T18:44:36Z' })],
+    ['a missing creation time', () => reply({ id: 5, login: 'x' })],
+    ['a creation time that is not a time', () => reply({ id: 5, login: 'x', created_at: 'soon' })],
     ['a body that is not JSON', () => reply('nope')],
     ['a network failure', () => Promise.reject(new Error('boom'))],
   ])('fails closed on %s, without throwing', async (_name, make) => {

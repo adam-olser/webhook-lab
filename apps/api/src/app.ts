@@ -11,7 +11,7 @@ import { buildOpenApi, registerRoutes } from './route';
 import { accountRoutes } from './routes/account';
 import { apiKeyRoutes } from './routes/api-keys';
 import { authConfigRoute, registerLogout, sessionRoutes, type LoginOptions } from './routes/auth';
-import { registerGithubAuth } from './routes/github-auth';
+import { CLOSED_SIGNUP, registerGithubAuth, type SignupPolicy } from './routes/github-auth';
 import { inspectionRoutes } from './routes/inspection';
 import { testEventRoutes } from './routes/test-event';
 import { managementRoutes } from './routes/management';
@@ -41,6 +41,8 @@ export interface AppDeps {
   readonly publicUrl?: string;
   /** GitHub sign-in: the client (or a test double) and the OAuth app's id. Needs publicUrl. */
   readonly github?: { readonly port: GithubPort; readonly clientId: string };
+  /** Whether an unknown GitHub account may make an account, and the checks it must pass. */
+  readonly signup?: SignupPolicy;
   /** What the sign-in screen may offer. Defaults to the paste-a-key login only. */
   readonly login?: LoginOptions;
   /** Milliseconds since the epoch. Tests set it; production uses the real clock. */
@@ -74,6 +76,7 @@ export function buildApp({
   trustProxy = false,
   publicUrl,
   github,
+  signup = CLOSED_SIGNUP,
   login = { github: false, keyLogin: true },
   clock = Date.now,
 }: AppDeps): FastifyInstance {
@@ -161,6 +164,7 @@ export function buildApp({
         publicUrl,
         metrics,
         clock,
+        signup,
       });
     const openapi = buildOpenApi([...routes, ...publicList, ...authPublic]);
     app.get('/api/v1/openapi.json', () => openapi);

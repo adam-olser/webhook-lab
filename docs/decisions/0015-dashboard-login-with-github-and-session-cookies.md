@@ -1,6 +1,6 @@
 # 15. Dashboard login with GitHub and session cookies
 
-Status: accepted (amended 2026-12-05: the dashboard moved from `/#/admin` to real paths, `/events` first, and failed sign-ins land on `/events?login=denied` or `/events?login=failed`)
+Status: accepted (amended 2026-12-05: the dashboard moved from `/#/admin` to real paths, `/events` first, and failed sign-ins land on `/events?login=denied` or `/events?login=failed`; amended 2026-12-06: `SIGNUP=open` lets an unknown GitHub account make a limited account if it is at least 30 days old, there is room and its address has not made too many; closed stays the default and keeps the single-user behaviour below)
 
 ## Context
 

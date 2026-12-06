@@ -1,40 +1,14 @@
-import { Secret, generateOauthState, parseOauthCookie, pkceChallenge } from '@webhook-lab/core';
+import { generateOauthState, parseOauthCookie, pkceChallenge } from '@webhook-lab/core';
 import { linkIdentity } from '@webhook-lab/db';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { ExchangeResult, GithubPort, UserResult } from './github';
+import { FakeGithub } from './testing/fake-github';
 import { createApiMetrics } from './metrics';
 import { PUBLIC, useAuthHarness } from './testing/auth-harness';
 
 const h = useAuthHarness();
 const SAFARI =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
-
-/** GitHub as a test double. A code works once, as the real one does. */
-class FakeGithub implements GithubPort {
-  readonly accounts = new Map<string, { id: string; login: string }>();
-  readonly used = new Set<string>();
-  verifiers: string[] = [];
-  failUser = false;
-  grant(code: string, id: string): void {
-    this.accounts.set(code, { id, login: 'octocat' });
-  }
-  exchangeCode(v: {
-    code: string;
-    verifier: string;
-    redirectUri: string;
-  }): Promise<ExchangeResult> {
-    this.verifiers.push(v.verifier);
-    if (this.used.has(v.code) || !this.accounts.has(v.code)) return Promise.resolve({ ok: false });
-    this.used.add(v.code);
-    return Promise.resolve({ ok: true, accessToken: new Secret(`gho_${v.code}`) });
-  }
-  fetchUser(token: Secret): Promise<UserResult> {
-    const account = this.accounts.get(token.reveal().replace('gho_', ''));
-    if (this.failUser || !account) return Promise.resolve({ ok: false });
-    return Promise.resolve({ ok: true, ...account });
-  }
-}
 
 const GITHUB_ID = '583231';
 let fake = new FakeGithub();

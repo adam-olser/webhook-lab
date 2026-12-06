@@ -37,6 +37,8 @@ Optional settings:
 | `ALLOW_KEY_LOGIN` | Set to `false`, once GitHub sign-in works, to hide the paste-a-key option. |
 | `LIMIT_SOURCES`, `LIMIT_ENDPOINTS`, `LIMIT_API_KEYS`, `LIMIT_EVENTS_PER_DAY` | What one account may hold and send: 5, 5, 5 and 1000 events in any 24 hours by default. Over the limit, creating one more answers `403 LIMIT_REACHED` (the `details` name the limit), and an event answers `429 DAILY_LIMIT_REACHED` with `Retry-After`. Accounts that existed before the limits arrived, and any you set `unlimited = true` on in the `users` table, have no limits. |
 | `LIMIT_RETENTION_DAYS` | How long an account with limits keeps its events: 7 days by default. The account without limits keeps them for `RETENTION_DAYS` (30). Events with a delivery still in flight are never removed. |
+| `SIGNUP` | `closed` (default): only a GitHub account you linked can sign in. `open`: any GitHub account that passes the checks makes its own account, with the limits above. |
+| `SIGNUP_MIN_ACCOUNT_AGE_DAYS`, `SIGNUP_MAX_ACCOUNTS`, `SIGNUP_PER_ADDRESS_PER_HOUR` | The checks for `open`: the GitHub account must be at least this old (30 days), there can be at most this many accounts (200), and one address can make this many new ones an hour (5; kept in memory). |
 | `DELIVERY_MAX_ATTEMPTS`, `RETRY_BASE_MS`, `RETRY_AFTER_MAX_MS`, `DELIVERY_TIMEOUT_MS` | The retry policy and the time a delivery may take. |
 | `RETENTION_DAYS` | How long events are kept. Older ones are removed by the retention job. |
 

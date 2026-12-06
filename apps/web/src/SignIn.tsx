@@ -5,6 +5,9 @@ import { Logo } from './ui';
 export const LOGIN_NOTICE: Record<string, string> = {
   denied: 'That GitHub account is not allowed to sign in.',
   failed: 'Sign-in with GitHub did not complete. Try again.',
+  new: 'That GitHub account is younger than 30 days, so it cannot sign up yet. Come back later.',
+  full: 'There is no room for new accounts right now.',
+  busy: 'Too many accounts were made from this address recently. Try again in an hour.',
 };
 
 /** What the server says it accepts decides what is offered: GitHub, a pasted key, or both. */
