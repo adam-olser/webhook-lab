@@ -1,3 +1,4 @@
+import { useDemoSetup } from './demo-setup';
 import { useEndpoints, useSources } from './lookups';
 import { Link } from './navigation';
 import { useSendTestEvent } from './send-test-event';
@@ -10,6 +11,7 @@ export function Onboarding() {
   const sources = useSources();
   const endpoints = useEndpoints();
   const send = useSendTestEvent();
+  const demo = useDemoSetup();
   const first = sources.items[0];
   const hasSource = first !== undefined;
   const hasEndpoint = endpoints.items.length > 0;
@@ -34,6 +36,23 @@ export function Onboarding() {
     <div className="card onboarding">
       <h2>Nothing received yet</h2>
       <p className="muted">Three steps to your first delivery:</p>
+      {sources.loaded && endpoints.loaded && !(hasSource && hasEndpoint) && (
+        <p>
+          <button
+            className="btn primary"
+            disabled={demo.isPending}
+            onClick={() => {
+              demo.mutate({ sourceId: first?.id, endpointId: endpoints.items[0]?.id });
+            }}
+          >
+            Set up a demo for me
+          </button>{' '}
+          <span className="muted">
+            Creates a source and an endpoint that points at the built-in demo receiver, and sends
+            the first event. Or do the steps yourself:
+          </span>
+        </p>
+      )}
       <ol aria-label="First steps">
         {steps.map((s) => (
           <li key={s.title}>

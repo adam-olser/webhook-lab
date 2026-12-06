@@ -14,7 +14,11 @@ export const DAY = 86_400_000;
 export const csrf = { origin: PUBLIC, 'x-requested-with': 'webhook-lab' };
 
 const queue: Queue = { enqueue: () => Promise.resolve() };
-const config = {
+export const testConfig = {
+  LIMIT_SOURCES: 1000,
+  LIMIT_ENDPOINTS: 1000,
+  LIMIT_API_KEYS: 1000,
+  LIMIT_EVENTS_PER_DAY: 1_000_000,
   LOG_LEVEL: 'info' as const,
   INGRESS_BODY_LIMIT_BYTES: 1_000_000,
   DELIVERY_MAX_ATTEMPTS: 8,
@@ -41,7 +45,7 @@ export function useAuthHarness() {
       queue,
       encryptionKey: Buffer.alloc(32, 1),
       apiKeyPepper: PEPPER,
-      config,
+      config: testConfig,
       logStream: { write: (l: string) => logs.push(l) },
       ...extra,
     });
