@@ -166,6 +166,7 @@ ${cssHref === undefined ? '' : `<link rel="stylesheet" href="${escapeHtml(cssHre
 <a class="docs-brand" href="/docs">Webhook Lab <span>docs</span></a>
 <span class="grow"></span>
 <a href="/">Public page</a>
+<a href="https://github.com/adam-olser/webhook-lab" rel="noopener noreferrer">Source</a>
 <a class="btn small" href="/events">Dashboard</a>
 </header>
 <div class="docs-layout">

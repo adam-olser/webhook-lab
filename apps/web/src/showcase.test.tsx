@@ -121,6 +121,9 @@ describe('Showcase', () => {
     expect(await screen.findByText('Live, every 3 s')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/events');
     expect(screen.getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe('/docs');
+    expect(screen.getByRole('link', { name: 'Source' }).getAttribute('href')).toBe(
+      'https://github.com/adam-olser/webhook-lab',
+    );
   });
 
   it('breaks deliveries down by status, every status listed', async () => {
