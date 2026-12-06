@@ -33,7 +33,7 @@ export function CliApproval() {
   return (
     <section>
       <h2 className="section-title">Sign in the command line</h2>
-      <div className="card">
+      <div className="card panel">
         <p className="muted">
           Run the tool&apos;s login command, then type the code it shows. You will see which device
           asked before you approve.
@@ -41,29 +41,33 @@ export function CliApproval() {
         <label htmlFor="cli-code" className="label">
           Code from the command line
         </label>
-        <input
-          id="cli-code"
-          value={typed}
-          autoComplete="off"
-          placeholder="ABCD-2345"
-          onChange={(e) => {
-            setTyped(e.target.value);
-            check.reset();
-          }}
-        />{' '}
-        <button
-          className="btn"
-          disabled={typed.trim() === '' || check.isPending}
-          onClick={() => {
-            check.mutate(typed);
-          }}
-        >
-          Check code
-        </button>
+        <div className="panel-row">
+          <input
+            id="cli-code"
+            value={typed}
+            autoComplete="off"
+            placeholder="ABCD-2345"
+            onChange={(e) => {
+              setTyped(e.target.value);
+              check.reset();
+            }}
+          />
+          <button
+            className="btn"
+            disabled={typed.trim() === '' || check.isPending}
+            onClick={() => {
+              check.mutate(typed);
+            }}
+          >
+            Check code
+          </button>
+        </div>
         {check.isError && <p className="muted">No sign-in is waiting for that code.</p>}
         {check.data !== undefined && (
-          <p>
-            Sign in <strong>{check.data.deviceName}</strong>?{' '}
+          <div className="panel-row">
+            <span>
+              Sign in <strong>{check.data.deviceName}</strong>?
+            </span>
             <button
               className="btn primary"
               disabled={approve.isPending}
@@ -73,7 +77,7 @@ export function CliApproval() {
             >
               Approve
             </button>
-          </p>
+          </div>
         )}
       </div>
     </section>

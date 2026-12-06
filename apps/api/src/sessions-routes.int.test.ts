@@ -1,4 +1,5 @@
 import { hashSessionToken } from '@webhook-lab/core';
+import { linkIdentity } from '@webhook-lab/db';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PUBLIC, csrf, useAuthHarness } from './testing/auth-harness';
@@ -11,7 +12,7 @@ const sources = (cookie: string) => h.app().inject({ url: '/api/v1/sources', hea
 describe('GET /auth/session and /auth/config', () => {
   it('says who is signed in and how', async () => {
     const s = await h.session();
-    const me = { id: h.userId(), email: 'me@example.com' };
+    const me = { id: h.userId(), email: 'me@example.com', avatarUrl: null };
     const viaCookie = await h
       .app()
       .inject({ url: '/api/v1/auth/session', headers: { cookie: s.cookie } });
@@ -21,6 +22,21 @@ describe('GET /auth/session and /auth/config', () => {
       .inject({ url: '/api/v1/auth/session', headers: { authorization: h.bearer() } });
     expect(viaKey.json()).toEqual({ user: me, via: 'key' });
     expect((await h.app().inject({ url: '/api/v1/auth/session' })).statusCode).toBe(401);
+  });
+
+  it('gives the GitHub picture of an account that signed in with GitHub, and nothing else about it', async () => {
+    await linkIdentity(h.pool(), {
+      userId: h.userId(),
+      provider: 'github',
+      subject: '583231',
+      label: 'octocat',
+    });
+    const res = await h
+      .app()
+      .inject({ url: '/api/v1/auth/session', headers: { authorization: h.bearer() } });
+    expect(res.json()).toMatchObject({
+      user: { avatarUrl: 'https://avatars.githubusercontent.com/u/583231?s=64' },
+    });
   });
 
   it('reports what the sign-in screen may offer, without credentials', async () => {

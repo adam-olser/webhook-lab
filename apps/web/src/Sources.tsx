@@ -37,7 +37,7 @@ function SourceCard({ source: s }: { source: Source }) {
             {revealed ? s.ingestKey : mask(s.ingestKey)}
           </code>
           <button
-            className="btn"
+            className="btn small"
             onClick={() => {
               setRevealed(!revealed);
             }}
@@ -52,7 +52,7 @@ function SourceCard({ source: s }: { source: Source }) {
       </div>
       <div className="row-flex">
         <button
-          className="btn"
+          className="btn small"
           disabled={send.isPending}
           onClick={() => {
             send.mutate(s.id);

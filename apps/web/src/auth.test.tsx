@@ -35,7 +35,7 @@ beforeEach(() => {
           : json(server.config);
       if (url.endsWith('/auth/session'))
         return server.session === 'in'
-          ? json({ user: { id: 'u1', email: 'me@example.com' }, via: 'session' })
+          ? json({ user: { id: 'u1', email: 'me@example.com', avatarUrl: null }, via: 'session' })
           : json({ error: { code: 'UNAUTHORIZED' } }, 401);
       if (url.endsWith('/auth/logout')) {
         server.session = 'out';

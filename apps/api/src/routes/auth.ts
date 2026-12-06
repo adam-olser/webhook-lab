@@ -1,5 +1,6 @@
 import { AppError, hashSessionToken } from '@webhook-lab/core';
 import {
+  findGithubSubject,
   findUserByRef,
   listSessions,
   revokeSession,
@@ -35,13 +36,19 @@ export function sessionRoutes(d: { pool: pg.Pool; clock: () => number }): Route[
       path: '/auth/session',
       summary: 'Who is signed in, and whether by session or by key',
       response: z.object({
-        user: z.object({ id: z.string(), email: z.string() }),
+        user: z.object({ id: z.string(), email: z.string(), avatarUrl: z.string().nullable() }),
         via: z.enum(['session', 'key']),
       }),
       handler: async ({ req, userId }) => {
         const user = await findUserByRef(d.pool, userId);
         if (!user) throw new AppError('UNAUTHORIZED');
-        return { user, via: authInfo(req)?.via ?? 'key' };
+        const github = await findGithubSubject(d.pool, userId);
+        // GitHub's own picture address for that numeric id: public, no token, and only ever a number.
+        const avatarUrl =
+          github === undefined || !/^\d+$/.test(github)
+            ? null
+            : `https://avatars.githubusercontent.com/u/${github}?s=64`;
+        return { user: { ...user, avatarUrl }, via: authInfo(req)?.via ?? 'key' };
       },
     }),
     defineRoute({

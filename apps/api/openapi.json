@@ -2850,11 +2850,18 @@
                         },
                         "email": {
                           "type": "string"
+                        },
+                        "avatarUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "id",
-                        "email"
+                        "email",
+                        "avatarUrl"
                       ],
                       "additionalProperties": false
                     },
