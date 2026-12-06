@@ -13,7 +13,8 @@ const MAX_BYTES = 64 * 1024;
 const USER_AGENT = 'webhook-lab';
 
 export type ExchangeResult = { ok: true; accessToken: Secret } | { ok: false };
-export type UserResult = { ok: true; id: string; login: string } | { ok: false };
+/** `createdAt` is when the GitHub account was made (ms since the epoch). */
+export type UserResult = { ok: true; id: string; login: string; createdAt: number } | { ok: false };
 
 /** What the login routes need from GitHub. Tests substitute a fake, so CI never calls GitHub. */
 export interface GithubPort {
@@ -59,6 +60,7 @@ async function getJson(url: string, init: RequestInit): Promise<unknown> {
 
 const tokenReply = z.object({ access_token: z.string().min(1) });
 const userReply = z.object({ id: z.number().int().positive(), login: z.string().min(1) });
+const ownUserReply = userReply.extend({ created_at: z.iso.datetime() });
 
 export function createGithubClient(d: { clientId: string; clientSecret: Secret }): GithubPort {
   return {
@@ -92,9 +94,14 @@ export function createGithubClient(d: { clientId: string; clientSecret: Secret }
           'x-github-api-version': '2022-11-28',
         },
       });
-      const parsed = userReply.safeParse(json);
+      const parsed = ownUserReply.safeParse(json);
       return parsed.success
-        ? { ok: true, id: String(parsed.data.id), login: parsed.data.login }
+        ? {
+            ok: true,
+            id: String(parsed.data.id),
+            login: parsed.data.login,
+            createdAt: Date.parse(parsed.data.created_at),
+          }
         : { ok: false };
     },
   };

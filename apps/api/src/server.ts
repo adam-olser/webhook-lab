@@ -31,6 +31,12 @@ const app = buildApp({
           }),
         },
       }),
+  signup: {
+    open: config.SIGNUP === 'open',
+    minAgeDays: config.SIGNUP_MIN_ACCOUNT_AGE_DAYS,
+    maxAccounts: config.SIGNUP_MAX_ACCOUNTS,
+    perAddressPerHour: config.SIGNUP_PER_ADDRESS_PER_HOUR,
+  },
   login: { github: config.GITHUB_CLIENT_ID !== undefined, keyLogin: config.ALLOW_KEY_LOGIN },
   encryptionKey: Buffer.from(config.ENCRYPTION_KEY, 'base64'),
   apiKeyPepper: config.API_KEY_HASH_SECRET,

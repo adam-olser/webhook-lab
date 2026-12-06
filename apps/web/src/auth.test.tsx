@@ -106,6 +106,9 @@ describe('the sign-in screen', () => {
   it.each([
     ['denied', /not allowed to sign in/i],
     ['failed', /did not complete/i],
+    ['new', /younger than 30 days/i],
+    ['full', /no room for new accounts/i],
+    ['busy', /too many accounts .* this address/i],
   ])('explains a %s sign-in that GitHub sent the browser back with', async (code, message) => {
     window.history.replaceState(null, '', `/events?login=${code}`);
     renderApp();

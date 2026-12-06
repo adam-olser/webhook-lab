@@ -62,6 +62,14 @@ const schema = z
     LIMIT_ENDPOINTS: z.coerce.number().int().positive().default(5),
     LIMIT_API_KEYS: z.coerce.number().int().positive().default(5),
     LIMIT_EVENTS_PER_DAY: z.coerce.number().int().positive().default(1000),
+    /** `open` lets any GitHub account that passes the checks below make an account; `closed` only lets linked ones in. */
+    SIGNUP: z.enum(['closed', 'open']).default('closed'),
+    /** A GitHub account younger than this cannot sign up: a throwaway costs more to make. */
+    SIGNUP_MIN_ACCOUNT_AGE_DAYS: z.coerce.number().int().min(0).default(30),
+    /** No new account once there are this many in all, so the disk cannot be filled. */
+    SIGNUP_MAX_ACCOUNTS: z.coerce.number().int().positive().default(200),
+    /** New accounts one address may make in an hour (kept in memory, so a restart clears it). */
+    SIGNUP_PER_ADDRESS_PER_HOUR: z.coerce.number().int().positive().default(5),
     /** How long an account with limits keeps its events (RETENTION_DAYS applies to the operator). */
     LIMIT_RETENTION_DAYS: z.coerce.number().int().positive().default(7),
     /** Whether the dashboard still offers "paste an API key". Switch off once GitHub login works. */
