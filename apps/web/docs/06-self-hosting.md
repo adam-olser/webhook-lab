@@ -2,7 +2,18 @@
 
 Webhook Lab runs as four small services: the API (which also serves the dashboard and these docs), a worker that sends deliveries, PostgreSQL 18 and Redis 8. PostgreSQL holds all state; Redis only moves delivery ids to the worker.
 
-## Locally
+## Quick try with Docker
+
+You only need Docker. This starts everything on your machine from the published images, with secrets made for you, and prints an API key:
+
+```bash
+git clone https://github.com/adam-olser/webhook-lab && cd webhook-lab/deploy
+./quickstart.sh
+```
+
+Open `http://localhost:3000/events`, paste the key, and press **Set up a demo for me**: it creates a source, an endpoint that points at the built-in demo receiver, and sends the first event. The local instance has no per-account limits and may deliver to your own machine (`http://host.docker.internal:PORT`). Stop it with `docker compose --env-file .env.quickstart -f compose.quickstart.yml down`; add `-v` to delete its data. For a server others will use, see below.
+
+## Locally (for development)
 
 You need Node 24, pnpm 10 and Docker.
 

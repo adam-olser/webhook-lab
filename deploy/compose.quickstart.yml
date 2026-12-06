@@ -1,0 +1,92 @@
+# Try Webhook Lab on your own machine with Docker, no domain and no GitHub login:
+#   ./quickstart.sh
+# It listens on http://localhost:3000 only. For a real server use compose.prod.yml (docs/deploy.md).
+name: webhook-lab-quickstart
+
+x-app-env: &app-env
+  NODE_ENV: development
+  DATABASE_URL: postgres://webhook:${POSTGRES_PASSWORD:?run ./quickstart.sh}@postgres:5432/webhook_lab
+  REDIS_URL: redis://redis:6379
+  API_KEY_HASH_SECRET: ${API_KEY_HASH_SECRET:?run ./quickstart.sh}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run ./quickstart.sh}
+  # A local trial may deliver to your own machine (http://host.docker.internal:PORT).
+  ALLOW_PRIVATE_DESTINATIONS: 'true'
+  # Your own instance: no per-account caps, and events kept for a month.
+  LIMIT_SOURCES: '1000'
+  LIMIT_ENDPOINTS: '1000'
+  LIMIT_API_KEYS: '1000'
+  LIMIT_EVENTS_PER_DAY: '1000000'
+  LIMIT_RETENTION_DAYS: '30'
+  LOG_LEVEL: warn
+
+services:
+  api:
+    image: ${IMAGE_PREFIX:-ghcr.io/adam-olser/webhook-lab}-api:${TAG:-latest}
+    platform: linux/amd64 # the published images are amd64; Apple Silicon runs them emulated
+    restart: unless-stopped
+    environment: *app-env
+    ports: ['127.0.0.1:3000:3000']
+    extra_hosts: ['host.docker.internal:host-gateway']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Shares the api's network, so "localhost:3000" is the api for both: the built-in demo receiver
+  # (http://localhost:3000/hooks/demo) works from the dashboard's one-click demo setup.
+  worker:
+    image: ${IMAGE_PREFIX:-ghcr.io/adam-olser/webhook-lab}-worker:${TAG:-latest}
+    platform: linux/amd64
+    restart: unless-stopped
+    environment: *app-env
+    network_mode: 'service:api'
+    depends_on:
+      api: { condition: service_healthy }
+
+  migrate:
+    image: ${IMAGE_PREFIX:-ghcr.io/adam-olser/webhook-lab}-api:${TAG:-latest}
+    platform: linux/amd64
+    restart: 'no'
+    working_dir: /app/apps/api
+    command:
+      ['sh', '-c', 'cd /app && ./apps/api/node_modules/.bin/tsx packages/db/src/scripts/migrate.ts']
+    environment: *app-env
+    depends_on: { postgres: { condition: service_healthy } }
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: webhook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./quickstart.sh}
+      POSTGRES_DB: webhook_lab
+    volumes: ['pgdata:/var/lib/postgresql']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U webhook -d webhook_lab']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes: ['redisdata:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:

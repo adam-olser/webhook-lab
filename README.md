@@ -2,6 +2,17 @@
 
 A backend learning project: receive webhooks through a **source**, store them, fan out to **endpoints** through **subscriptions**, deliver with background workers, record every **attempt**, replay on demand. Plan: [docs/plan-v3.md](docs/plan-v3.md). Rules: [docs/rules.md](docs/rules.md). Decisions: [docs/decisions/](docs/decisions/README.md).
 
+## Try it with Docker
+
+No Node, no clone of the toolchain, no domain. You need Docker.
+
+```bash
+git clone https://github.com/adam-olser/webhook-lab && cd webhook-lab/deploy
+./quickstart.sh     # starts it on http://localhost:3000 and prints an API key
+```
+
+Open <http://localhost:3000/events>, paste the key and press **Set up a demo for me**. It pulls the published images (amd64; Apple Silicon runs them emulated). It is for trying it out; a real server uses [docs/deploy.md](docs/deploy.md).
+
 ## Run it locally
 
 Node 24 (`.nvmrc`), pnpm 10 and Docker.
