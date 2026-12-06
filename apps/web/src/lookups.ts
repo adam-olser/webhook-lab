@@ -10,7 +10,7 @@ export function useEndpoints() {
     queryFn: () => api(endpointPage, 'GET', '/endpoints?limit=200'),
   });
   const items = q.data?.items ?? [];
-  return { items, names: new Map(items.map((e) => [e.id, e.name])) };
+  return { items, names: new Map(items.map((e) => [e.id, e.name])), loaded: q.isSuccess };
 }
 
 export const useEndpointNames = (): Map<string, string> => useEndpoints().names;
