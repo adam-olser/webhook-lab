@@ -1,3 +1,5 @@
 # A made-up key in a test fixture (commit f9feba1). The fixture is built from a repeated
 # character now; this entry covers the commit that still has the literal, so the PR scan passes.
 f9feba113e97d4dd16194598731ffcfddf530c0e:apps/web/src/sources.test.tsx:generic-api-key:8
+# The Standard Webhooks specification's public test secret, in the client's first commit (now built from parts).
+d4ac47087026f1942cbdb57db8da6086ff57f678:packages/client/src/verify.test.ts:generic-api-key:6
