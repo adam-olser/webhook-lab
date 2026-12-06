@@ -1,6 +1,6 @@
 # Onboarding plan
 
-Status: proposed. Nothing here is built; the decisions in section 5 come first.
+Status: proposed. Nothing here is built; the decisions in section 7 come first.
 
 ## 1. Who we are onboarding
 
