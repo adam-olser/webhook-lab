@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "composite": false,
+    "emitDeclarationOnly": false,
+    "tsBuildInfoFile": null
+  },
+  "exclude": ["src/**/*.test.ts", "src/test-util.ts"]
+}

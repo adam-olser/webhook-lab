@@ -75,7 +75,8 @@ export default defineConfig(
   {
     // Rule 17: process.env is read only in shared/config.
     files: ['**/*.ts'],
-    ignores: ['packages/core/src/shared/config.ts', '**/*.test.ts'],
+    // The client package runs on other people's machines and reads their environment.
+    ignores: ['packages/core/src/shared/config.ts', 'packages/client/**', '**/*.test.ts'],
     rules: {
       'no-restricted-properties': [
         'error',
@@ -87,7 +88,13 @@ export default defineConfig(
     // Rule 16: outbound HTTP only through apps/worker/src/http.
     files: ['**/*.ts'],
     // The one other file is the GitHub login client: two constant hosts, no redirects (ADR 15).
-    ignores: ['apps/worker/src/http/**', 'apps/api/src/github.ts', '**/*.test.ts'],
+    // And the client package: an HTTP client for the API, for use outside this server.
+    ignores: [
+      'apps/worker/src/http/**',
+      'apps/api/src/github.ts',
+      'packages/client/**',
+      '**/*.test.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
