@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { api, apiKeyRow, sessionRow } from './api';
+import { DeleteAccount } from './DeleteAccount';
 import { useSignOut } from './session';
 import { useToast } from './toast';
 import { Copy, Empty, LoadError, Rel, Skeleton } from './ui';
@@ -140,6 +141,7 @@ export function Access() {
           ))}
         </ul>
       </section>
+      <DeleteAccount />
     </div>
   );
 }

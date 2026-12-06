@@ -209,7 +209,7 @@ describe('retention', () => {
     );
     expect(recent.rowCount).toBe(1);
 
-    expect(await purgeOldEvents(pool, 30)).toBe(1);
+    expect(await purgeOldEvents(pool, 30, 7)).toBe(1);
     const left = await pool.query<{ n: string }>(`SELECT (SELECT count(*) FROM events) AS n`);
     expect(left.rows[0]?.n).toBe('2');
     const attempts = await pool.query<{ n: string }>(`SELECT count(*) AS n FROM delivery_attempts`);

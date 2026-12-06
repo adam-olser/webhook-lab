@@ -114,6 +114,14 @@ button {
   border-color: var(--accent-solid);
   color: #fff;
 }
+.btn.danger {
+  border-color: var(--err);
+  color: var(--err);
+}
+.btn.danger:disabled {
+  border-color: var(--border);
+  color: var(--muted);
+}
 .btn.small {
   padding: 2px 8px;
   font-size: 12px;

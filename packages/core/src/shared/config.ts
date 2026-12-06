@@ -62,6 +62,8 @@ const schema = z
     LIMIT_ENDPOINTS: z.coerce.number().int().positive().default(5),
     LIMIT_API_KEYS: z.coerce.number().int().positive().default(5),
     LIMIT_EVENTS_PER_DAY: z.coerce.number().int().positive().default(1000),
+    /** How long an account with limits keeps its events (RETENTION_DAYS applies to the operator). */
+    LIMIT_RETENTION_DAYS: z.coerce.number().int().positive().default(7),
     /** Whether the dashboard still offers "paste an API key". Switch off once GitHub login works. */
     ALLOW_KEY_LOGIN: bool.default(true),
   })

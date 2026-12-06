@@ -212,20 +212,27 @@ export async function cancelClaimed(
 }
 
 /**
- * Retention: the only hard delete (rules §3.14). Removes finished history older than `days`,
- * never anything still in flight, in FK order. Returns the number of events removed.
+ * Retention: the only hard delete besides deleting an account (rules §3.14). Removes finished
+ * history older than `days` (`limitedDays` for accounts with limits, which keep less), never
+ * anything still in flight, in FK order. Returns the number of events removed.
  */
-export async function purgeOldEvents(db: Queryable, days: number): Promise<number> {
+export async function purgeOldEvents(
+  db: Queryable,
+  days: number,
+  limitedDays: number,
+): Promise<number> {
   const old = `SELECT e.id FROM events e
-     WHERE e.received_at < now() - ($1::int * interval '1 day')
+     JOIN sources s ON s.id = e.source_id JOIN users u ON u.id = s.user_id
+     WHERE e.received_at < now() - (CASE WHEN u.unlimited THEN $1::int ELSE $2::int END * interval '1 day')
        AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.event_id = e.id AND d.status IN ('pending','processing'))`;
   await db.query(
     `DELETE FROM delivery_attempts WHERE delivery_id IN (SELECT id FROM deliveries WHERE event_id IN (${old}))`,
-    [days],
+    [days, limitedDays],
   );
-  await db.query(`DELETE FROM deliveries WHERE event_id IN (${old})`, [days]);
+  await db.query(`DELETE FROM deliveries WHERE event_id IN (${old})`, [days, limitedDays]);
   const rows = await select(db, idRow, `DELETE FROM events WHERE id IN (${old}) RETURNING id`, [
     days,
+    limitedDays,
   ]);
   return rows.length;
 }
