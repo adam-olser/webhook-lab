@@ -1,6 +1,6 @@
 # Onboarding plan
 
-Status: in progress. Q1 and L1 are built, including retention and account deletion; the rest is proposed. The decisions are in section 7.
+Status: in progress. Built: Q1, L1 (with retention and account deletion), S1 (open sign-up, closed by default), P1 (command-line login) and P2 (the package). Not built: H1. Publishing to npm needs your npm account. The decisions are in section 7.
 
 ## 1. Who we are onboarding
 
@@ -32,7 +32,7 @@ One npm package, `@webhook-lab/client`, used by the sender of events and by the 
 
 - `sendEvent(type, payload)`: posts to the source's ingest URL with the key. Retries and idempotency keys are built in.
 - `verifySignature(headers, body, secret)`: the Standard Webhooks check from [docs](/docs/receiving-deliveries), so nobody copies a snippet.
-- A CLI, `npx @webhook-lab/client login`: opens the browser, signs in with GitHub, and stores the account's API key in the user's config, so `sendEvent` needs no setup. The key comes back through a local loopback address (the same flow GitHub's own CLI uses), never through a pasted string.
+- A CLI, `npx @webhook-lab/client login`: shows a code, the person approves it on the Access page, and the account's API key is stored in the user's config. It is the device flow (RFC 8628), chosen over a loopback redirect because it works over SSH and in containers.
 
 Open questions are in section 7.
 
@@ -43,7 +43,7 @@ Open questions are in section 7.
 | Q1 | **One-click demo setup** in the checklist: a source, an endpoint pointing at the demo receiver, the subscription, the first event. Four steps become one button. | Small |
 | S1 | **Open sign-up.** An unknown GitHub identity creates a user instead of being refused, if the GitHub account is at least 30 days old. A switch (`SIGNUP=open`, default closed) keeps the old behaviour; ADR 15 gets an amendment. | Small |
 | L1 | **Per-account limits**, enforced in SQL and by the rate limiter, with a clear error code each: sources, endpoints, events per day, event body size, stored days (older events are deleted), and deliveries in flight. A user can delete their own account and all data. | Medium |
-| P1 | **The CLI login** (`/api/v1/auth/cli/*`: a loopback redirect carrying a one-time code, exchanged for a new API key named after the device). | Medium |
+| P1 | **The CLI login** (`/api/v1/cli/*`: a code the person approves in the dashboard, exchanged once for a new API key named after the device). | Medium |
 | P2 | **The package**: `sendEvent`, `verifySignature`, the CLI, published to npm, with a docs page. | Medium |
 | H1 | **Self-host quickstart**: public images, `deploy/compose.quickstart.yml`, a README section. | Small |
 
@@ -65,7 +65,7 @@ Order: Q1, L1, S1 (sign-up opens only after the limits exist), P1, P2, H1. Invit
 
 - **S1:** an unknown identity creates exactly one user and one identity, even on two parallel callbacks; an account younger than the minimum is refused with its own message; with the switch closed it is refused as before.
 - **L1:** each limit refuses the next item with its own code; limits are per account, so one account cannot starve another; retention deletes only old rows; account deletion removes every row of that user.
-- **P1:** the code works once, expires, and cannot be exchanged by another device; the redirect only goes to a loopback address.
+- **P1:** the key is handed over once, an unknown secret looks like an expired one, approval needs a sign-in and respects the key cap.
 - **P2:** `verifySignature` against the published Standard Webhooks vectors; `sendEvent` retries on 5xx and not on 4xx.
 - **Q1, H1:** as before: the demo setup is idempotent; CI starts the quickstart file and runs the smoke test.
 
