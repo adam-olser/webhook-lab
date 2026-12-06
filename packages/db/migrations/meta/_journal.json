@@ -43,6 +43,13 @@
       "when": 1796562629827,
       "tag": "0005_account_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796566520813,
+      "tag": "0006_device_codes",
+      "breakpoints": true
     }
   ]
 }

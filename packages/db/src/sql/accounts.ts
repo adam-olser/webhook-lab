@@ -33,6 +33,7 @@ export async function deleteAccount(
     `DELETE FROM endpoints WHERE user_id = $1`,
     `DELETE FROM api_keys WHERE user_id = $1`,
     `DELETE FROM sessions WHERE user_id = $1`,
+    `DELETE FROM device_codes WHERE user_id = $1`,
     `DELETE FROM user_identities WHERE user_id = $1`,
     `DELETE FROM users WHERE id = $1`,
   ];

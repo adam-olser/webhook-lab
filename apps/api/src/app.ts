@@ -10,6 +10,7 @@ import { createApiMetrics, type ApiMetrics } from './metrics';
 import { buildOpenApi, registerRoutes } from './route';
 import { accountRoutes } from './routes/account';
 import { apiKeyRoutes } from './routes/api-keys';
+import { cliLoginRoutes } from './routes/cli-login';
 import { authConfigRoute, registerLogout, sessionRoutes, type LoginOptions } from './routes/auth';
 import { CLOSED_SIGNUP, registerGithubAuth, type SignupPolicy } from './routes/github-auth';
 import { inspectionRoutes } from './routes/inspection';
@@ -119,8 +120,13 @@ export function buildApp({
 
   // Routes are added after the rate-limit plugin has loaded, or its per-route config is ignored.
   app.after(() => {
+    const cli =
+      publicUrl === undefined
+        ? { open: [], signedIn: [] }
+        : cliLoginRoutes({ pool, encryptionKey, pepper: apiKeyPepper, publicUrl, config, clock });
     const routes = [
       ...managementRoutes({ pool, encryptionKey, config }),
+      ...cli.signedIn,
       ...inspectionRoutes({ pool, queue, config, clock }),
       ...testEventRoutes({ pool, queue, config, clock }),
       ...apiKeyRoutes({ pool, pepper: apiKeyPepper, config }),
@@ -150,7 +156,7 @@ export function buildApp({
       }
       done(null, payload);
     });
-    const authPublic = [authConfigRoute(login)];
+    const authPublic = [authConfigRoute(login), ...cli.open];
     registerRoutes(app, authPublic, () => Promise.resolve('public'), {
       max: limits.public ?? 120,
       timeWindow: '1 minute',
