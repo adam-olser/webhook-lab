@@ -35,6 +35,7 @@ Optional settings:
 | `PUBLIC_SOURCE_IDS` | Comma-separated source ids whose aggregate numbers the public page shows. Empty turns the public view off. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `PUBLIC_URL` | Sign in to the dashboard with GitHub. All three or none. |
 | `ALLOW_KEY_LOGIN` | Set to `false`, once GitHub sign-in works, to hide the paste-a-key option. |
+| `LIMIT_SOURCES`, `LIMIT_ENDPOINTS`, `LIMIT_API_KEYS`, `LIMIT_EVENTS_PER_DAY` | What one account may hold and send: 5, 5, 5 and 1000 events in any 24 hours by default. Over the limit, creating one more answers `403 LIMIT_REACHED` (the `details` name the limit), and an event answers `429 DAILY_LIMIT_REACHED` with `Retry-After`. Accounts that existed before the limits arrived, and any you set `unlimited = true` on in the `users` table, have no limits. |
 | `DELIVERY_MAX_ATTEMPTS`, `RETRY_BASE_MS`, `RETRY_AFTER_MAX_MS`, `DELIVERY_TIMEOUT_MS` | The retry policy and the time a delivery may take. |
 | `RETENTION_DAYS` | How long events are kept. Older ones are removed by the retention job. |
 

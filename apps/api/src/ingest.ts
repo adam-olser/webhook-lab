@@ -5,10 +5,10 @@ import {
   type Config,
   type Queue,
 } from '@webhook-lab/core';
-import { findSourceByIngestKey, ingestEvent, withTx } from '@webhook-lab/db';
+import { dailyEventsAllowed, findSourceByIngestKey, ingestEvent, withTx } from '@webhook-lab/db';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
-import { errorBody } from './error-handler';
+import { DAILY_LIMIT_RETRY_SECONDS, errorBody } from './error-handler';
 import type { ApiMetrics } from './metrics';
 import { publishDeliveries } from './publish';
 
@@ -44,7 +44,7 @@ export function registerIngest(
     readonly pool: pg.Pool;
     readonly queue: Queue;
     readonly encryptionKey: Buffer;
-    readonly config: Pick<Config, 'DELIVERY_MAX_ATTEMPTS'>;
+    readonly config: Pick<Config, 'DELIVERY_MAX_ATTEMPTS' | 'LIMIT_EVENTS_PER_DAY'>;
     readonly metrics: ApiMetrics;
     readonly limit: number;
   },
@@ -107,6 +107,14 @@ export function registerIngest(
           metrics.ingest.inc({ result: 'invalid_signature' });
           return reply.code(401).send(errorBody('INVALID_SIGNATURE', req.id));
         }
+      }
+
+      if (!(await dailyEventsAllowed(pool, source.id, config.LIMIT_EVENTS_PER_DAY))) {
+        metrics.ingest.inc({ result: 'daily_limit' });
+        return reply
+          .code(429)
+          .header('retry-after', DAILY_LIMIT_RETRY_SECONDS)
+          .send(errorBody('DAILY_LIMIT_REACHED', req.id));
       }
 
       const payload = contentType?.includes('json') === true ? parseJson(raw) : undefined;

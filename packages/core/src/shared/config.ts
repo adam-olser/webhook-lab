@@ -57,6 +57,11 @@ const schema = z
     ),
     /** The site's own url: the OAuth callback is built from it and it is the one Origin accepted. */
     PUBLIC_URL: z.preprocess(blank, z.url().optional()),
+    /** Per-account caps (the operator account has none): what one account may hold and send. */
+    LIMIT_SOURCES: z.coerce.number().int().positive().default(5),
+    LIMIT_ENDPOINTS: z.coerce.number().int().positive().default(5),
+    LIMIT_API_KEYS: z.coerce.number().int().positive().default(5),
+    LIMIT_EVENTS_PER_DAY: z.coerce.number().int().positive().default(1000),
     /** Whether the dashboard still offers "paste an API key". Switch off once GitHub login works. */
     ALLOW_KEY_LOGIN: bool.default(true),
   })

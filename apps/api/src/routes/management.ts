@@ -24,6 +24,8 @@ import {
   subscriptionSchema,
   updateEndpoint,
   updateSource,
+  hasRoom,
+  withTx,
 } from '@webhook-lab/db';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -33,7 +35,10 @@ import { id, name, pageOf, pageQuery } from './common';
 export interface ManagementDeps {
   readonly pool: pg.Pool;
   readonly encryptionKey: Buffer;
-  readonly config: Pick<Config, 'DELIVERY_MAX_ATTEMPTS' | 'ALLOW_PRIVATE_DESTINATIONS'>;
+  readonly config: Pick<
+    Config,
+    'DELIVERY_MAX_ATTEMPTS' | 'ALLOW_PRIVATE_DESTINATIONS' | 'LIMIT_SOURCES' | 'LIMIT_ENDPOINTS'
+  >;
 }
 
 export function managementRoutes(d: ManagementDeps): Route[] {
@@ -59,11 +64,15 @@ export function managementRoutes(d: ManagementDeps): Route[] {
       response: sourceSchema.extend({ verifySecret: z.string().optional() }),
       handler: async ({ body, userId }) => {
         const secret = body.signed ? generateWebhookSecret() : undefined;
-        const row = await createSource(pool, {
-          userId,
-          name: body.name,
-          ingestKey: generateIngestKey(),
-          verifySecretEncrypted: secret ? encryptSecret(secret, d.encryptionKey) : null,
+        const row = await withTx(pool, async (tx) => {
+          if (!(await hasRoom(tx, userId, 'sources', d.config.LIMIT_SOURCES)))
+            throw new AppError('LIMIT_REACHED', { limit: 'sources', max: d.config.LIMIT_SOURCES });
+          return createSource(tx, {
+            userId,
+            name: body.name,
+            ingestKey: generateIngestKey(),
+            verifySecretEncrypted: secret ? encryptSecret(secret, d.encryptionKey) : null,
+          });
         });
         return { ...row, ...(secret ? { verifySecret: secret } : {}) }; // returned once
       },
@@ -128,11 +137,19 @@ export function managementRoutes(d: ManagementDeps): Route[] {
       response: endpointSchema.extend({ signingSecret: z.string() }),
       handler: async ({ body, userId }) => {
         const secret = generateWebhookSecret();
-        const row = await createEndpoint(pool, {
-          userId,
-          name: body.name,
-          targetUrl: checkUrl(body.targetUrl),
-          signingSecretEncrypted: encryptSecret(secret, d.encryptionKey),
+        const targetUrl = checkUrl(body.targetUrl);
+        const row = await withTx(pool, async (tx) => {
+          if (!(await hasRoom(tx, userId, 'endpoints', d.config.LIMIT_ENDPOINTS)))
+            throw new AppError('LIMIT_REACHED', {
+              limit: 'endpoints',
+              max: d.config.LIMIT_ENDPOINTS,
+            });
+          return createEndpoint(tx, {
+            userId,
+            name: body.name,
+            targetUrl,
+            signingSecretEncrypted: encryptSecret(secret, d.encryptionKey),
+          });
         });
         return { ...row, signingSecret: secret }; // returned once
       },

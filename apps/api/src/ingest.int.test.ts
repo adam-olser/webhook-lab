@@ -42,6 +42,10 @@ beforeAll(async () => {
       INGRESS_BODY_LIMIT_BYTES: 1000,
       DELIVERY_MAX_ATTEMPTS: 8,
       ALLOW_PRIVATE_DESTINATIONS: false,
+      LIMIT_SOURCES: 1000,
+      LIMIT_ENDPOINTS: 1000,
+      LIMIT_API_KEYS: 1000,
+      LIMIT_EVENTS_PER_DAY: 1_000_000,
     },
     logStream: { write: (l) => void logs.push(l) },
   });
@@ -270,6 +274,10 @@ describe('rate limits', () => {
         INGRESS_BODY_LIMIT_BYTES: 1000,
         DELIVERY_MAX_ATTEMPTS: 8,
         ALLOW_PRIVATE_DESTINATIONS: false,
+        LIMIT_SOURCES: 1000,
+        LIMIT_ENDPOINTS: 1000,
+        LIMIT_API_KEYS: 1000,
+        LIMIT_EVENTS_PER_DAY: 1_000_000,
       },
     });
     const send = (key: string) =>

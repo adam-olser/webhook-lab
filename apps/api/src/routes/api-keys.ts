@@ -1,11 +1,22 @@
-import { AppError, generateApiKey } from '@webhook-lab/core';
-import { apiKeySchema, createApiKey, listApiKeys, revokeApiKey } from '@webhook-lab/db';
+import { AppError, generateApiKey, type Config } from '@webhook-lab/core';
+import {
+  apiKeySchema,
+  createApiKey,
+  hasRoom,
+  listApiKeys,
+  revokeApiKey,
+  withTx,
+} from '@webhook-lab/db';
 import type pg from 'pg';
 import { z } from 'zod';
 import { defineRoute, type Route } from '../route';
 import { id, name } from './common';
 
-export function apiKeyRoutes(d: { pool: pg.Pool; pepper: string }): Route[] {
+export function apiKeyRoutes(d: {
+  pool: pg.Pool;
+  pepper: string;
+  config: Pick<Config, 'LIMIT_API_KEYS'>;
+}): Route[] {
   return [
     defineRoute({
       method: 'POST',
@@ -16,11 +27,18 @@ export function apiKeyRoutes(d: { pool: pg.Pool; pepper: string }): Route[] {
       response: apiKeySchema.extend({ key: z.string() }),
       handler: async ({ body, userId }) => {
         const k = generateApiKey(d.pepper);
-        const row = await createApiKey(d.pool, {
-          userId,
-          name: body.name,
-          prefix: k.prefix,
-          keyHash: k.hash,
+        const row = await withTx(d.pool, async (tx) => {
+          if (!(await hasRoom(tx, userId, 'api_keys', d.config.LIMIT_API_KEYS)))
+            throw new AppError('LIMIT_REACHED', {
+              limit: 'api_keys',
+              max: d.config.LIMIT_API_KEYS,
+            });
+          return createApiKey(tx, {
+            userId,
+            name: body.name,
+            prefix: k.prefix,
+            keyHash: k.hash,
+          });
         });
         return { ...row, key: k.key };
       },

@@ -36,6 +36,13 @@
       "when": 1796423710978,
       "tag": "0004_auth_sessions_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796562629827,
+      "tag": "0005_account_limits",
+      "breakpoints": true
     }
   ]
 }
