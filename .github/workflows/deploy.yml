@@ -72,7 +72,12 @@ jobs:
   deploy:
     needs: publish
     # Off until the server exists: set the repository variable DEPLOY_ENABLED=true.
-    if: ${{ !cancelled() && vars.DEPLOY_ENABLED == 'true' && contains(fromJSON('["success","skipped"]'), needs.publish.result) }}
+    # Publish is skipped for a rollback (workflow_dispatch with a tag), which is fine. It is also skipped when
+    # the ci run was cancelled or failed, and then there is no image to deploy.
+    if: >-
+      ${{ !cancelled() && vars.DEPLOY_ENABLED == 'true'
+      && contains(fromJSON('["success","skipped"]'), needs.publish.result)
+      && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     environment:
       name: production
