@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { api } from './api';
+import { api, friendlyError } from './api';
 import { postTestEvent, sentTo } from './send-test-event';
 import { useToast } from './toast';
 
@@ -40,7 +40,7 @@ export function useDemoSetup() {
       toast(sentTo(deliveries));
     },
     onError: (e) => {
-      toast(`Could not set up the demo: ${e.message}`, 'err');
+      toast(`Could not set up the demo: ${friendlyError(e)}`, 'err');
     },
     // Whatever was made stays, so the checklist shows it either way.
     onSettled: () => client.invalidateQueries(),

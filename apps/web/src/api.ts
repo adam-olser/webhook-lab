@@ -111,12 +111,36 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly details?: unknown,
   ) {
     super(`${String(status)} ${code}`);
   }
 }
 
-const errorBody = z.object({ error: z.object({ code: z.string() }) });
+const errorBody = z.object({ error: z.object({ code: z.string(), details: z.unknown() }) });
+
+const apiError = (status: number, e: ReturnType<typeof errorBody.safeParse>) =>
+  e.success
+    ? new ApiError(status, e.data.error.code, e.data.error.details)
+    : new ApiError(status, 'UNKNOWN');
+
+const limitDetails = z.object({ limit: z.string(), max: z.number() });
+const LIMIT_NAMES: Record<string, [string, string]> = {
+  sources: ['sources', ''],
+  endpoints: ['endpoints', ' Archive one to add another.'],
+  api_keys: ['API keys', ' Revoke an unused one to add another.'],
+};
+
+/** A plain sentence for the two per-account limit errors; any other error keeps its own message. */
+export function friendlyError(e: Error): string {
+  if (!(e instanceof ApiError)) return e.message;
+  if (e.code === 'DAILY_LIMIT_REACHED')
+    return 'Daily event limit reached. It resets as older events age out; try again in about an hour.';
+  const d = limitDetails.safeParse(e.details);
+  const name = d.success ? LIMIT_NAMES[d.data.limit] : undefined;
+  if (e.code !== 'LIMIT_REACHED' || !d.success || name === undefined) return e.message;
+  return `You have reached the limit of ${String(d.data.max)} ${name[0]} on this account.${name[1]}`;
+}
 
 /** Every response is parsed at the boundary (rules T1). */
 export async function api<S extends z.ZodType>(
@@ -140,7 +164,7 @@ export async function api<S extends z.ZodType>(
   const json: unknown = res.status === 204 ? {} : await res.json();
   if (!res.ok) {
     const e = errorBody.safeParse(json);
-    throw new ApiError(res.status, e.success ? e.data.error.code : 'UNKNOWN');
+    throw apiError(res.status, e);
   }
   return schema.parse(json);
 }
@@ -181,7 +205,7 @@ export async function publicApi<S extends z.ZodType>(schema: S, path: string): P
   const json: unknown = await res.json();
   if (!res.ok) {
     const e = errorBody.safeParse(json);
-    throw new ApiError(res.status, e.success ? e.data.error.code : 'UNKNOWN');
+    throw apiError(res.status, e);
   }
   return schema.parse(json);
 }
