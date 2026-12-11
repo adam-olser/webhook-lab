@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api, apiKeyRow, sessionRow } from './api';
+import { api, friendlyError, apiKeyRow, sessionRow } from './api';
 import { CliApproval } from './CliApproval';
 import { DeleteAccount } from './DeleteAccount';
 import { useSignOut } from './session';
@@ -45,6 +45,9 @@ export function Access() {
     onSuccess: (k) => {
       setShown(k.key);
       return client.invalidateQueries({ queryKey: ['api-keys'] });
+    },
+    onError: (e) => {
+      toast(friendlyError(e), 'err');
     },
   });
 

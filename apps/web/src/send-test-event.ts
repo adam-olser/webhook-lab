@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { api } from './api';
+import { api, friendlyError } from './api';
 import { useToast } from './toast';
 
 const sent = z.object({ eventId: z.string(), deliveries: z.number() });
@@ -24,7 +24,7 @@ export function useSendTestEvent() {
       return client.invalidateQueries();
     },
     onError: (e) => {
-      toast(`Could not send the test event: ${e.message}`, 'err');
+      toast(`Could not send the test event: ${friendlyError(e)}`, 'err');
     },
   });
 }

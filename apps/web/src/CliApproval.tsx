@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api } from './api';
+import { api, friendlyError } from './api';
 import { useToast } from './toast';
 
 const pending = z.object({ deviceName: z.string() });
@@ -27,7 +27,7 @@ export function CliApproval() {
       return client.invalidateQueries({ queryKey: ['api-keys'] });
     },
     onError: (e) => {
-      toast(`Could not approve: ${e.message}`, 'err');
+      toast(`Could not approve: ${friendlyError(e)}`, 'err');
     },
   });
   return (

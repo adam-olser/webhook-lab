@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api, endpoint, page, source } from './api';
+import { api, friendlyError, endpoint, page, source } from './api';
 import { useToast } from './toast';
 import { Copy, Empty, LoadError, Skeleton } from './ui';
 
@@ -41,7 +41,7 @@ export function Endpoints() {
       setError(
         e.message.includes('TARGET_URL_REJECTED')
           ? 'That URL was rejected (private addresses are blocked unless ALLOW_PRIVATE_DESTINATIONS=true).'
-          : e.message,
+          : friendlyError(e),
       );
     },
   });

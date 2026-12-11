@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { api, page, source, type Source } from './api';
+import { api, friendlyError, page, source, type Source } from './api';
 import { useSendTestEvent } from './send-test-event';
 import { useToast } from './toast';
 import { Copy, Empty, LoadError, Skeleton } from './ui';
@@ -99,6 +99,9 @@ export function Sources() {
       toast(`Source “${s.name}” created`);
       setSecret(s.verifySecret);
       void client.invalidateQueries({ queryKey: ['sources'] });
+    },
+    onError: (e) => {
+      toast(friendlyError(e), 'err');
     },
   });
   return (
