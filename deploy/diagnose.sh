@@ -4,7 +4,7 @@
 # Prints memory, swap, load, disk, what each container uses, restarts and out-of-memory kills.
 # It prints no environment variables and no logs, so the output is safe to paste.
 set -uo pipefail
-cd "${DEPLOY_DIR:-/opt/webhook-lab}"
+cd "${DEPLOY_DIR:-/opt/webhook-lab}" || exit 1
 section() { printf '\n== %s\n' "$1"; }
 
 section 'time, load, uptime'
