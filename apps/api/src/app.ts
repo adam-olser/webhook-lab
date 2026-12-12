@@ -131,7 +131,7 @@ export function buildApp({
       ...testEventRoutes({ pool, queue, config, clock }),
       ...apiKeyRoutes({ pool, pepper: apiKeyPepper, config }),
       ...sessionRoutes({ pool, clock }),
-      ...accountRoutes({ pool }),
+      ...accountRoutes({ pool, config }),
     ];
     registerRoutes(
       app,

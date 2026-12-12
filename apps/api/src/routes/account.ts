@@ -1,5 +1,5 @@
-import { AppError } from '@webhook-lab/core';
-import { deleteAccount, withTx } from '@webhook-lab/db';
+import { AppError, type Config } from '@webhook-lab/core';
+import { accountUsage, deleteAccount, withTx } from '@webhook-lab/db';
 import type pg from 'pg';
 import { z } from 'zod';
 import { defineRoute, type Route } from '../route';
@@ -7,8 +7,40 @@ import { defineRoute, type Route } from '../route';
 /** What must be typed to delete an account: not an id or a flag a script could send by mistake. */
 const DELETE_PHRASE = 'delete my account';
 
-export function accountRoutes(d: { pool: pg.Pool }): Route[] {
+const amount = z.object({ used: z.number(), max: z.number().nullable() });
+
+export function accountRoutes(d: {
+  pool: pg.Pool;
+  config: Pick<
+    Config,
+    'LIMIT_SOURCES' | 'LIMIT_ENDPOINTS' | 'LIMIT_API_KEYS' | 'LIMIT_EVENTS_PER_DAY'
+  >;
+}): Route[] {
   return [
+    defineRoute({
+      method: 'GET',
+      path: '/account/usage',
+      summary: 'What the account has used against its limits (max is null without a limit)',
+      response: z.object({
+        unlimited: z.boolean(),
+        sources: amount,
+        endpoints: amount,
+        apiKeys: amount,
+        eventsToday: amount,
+      }),
+      handler: async ({ userId }) => {
+        const usage = await accountUsage(d.pool, userId);
+        if (usage === undefined) throw new AppError('NOT_FOUND');
+        const cap = (max: number) => (usage.unlimited ? null : max);
+        return {
+          unlimited: usage.unlimited,
+          sources: { used: usage.sources, max: cap(d.config.LIMIT_SOURCES) },
+          endpoints: { used: usage.endpoints, max: cap(d.config.LIMIT_ENDPOINTS) },
+          apiKeys: { used: usage.apiKeys, max: cap(d.config.LIMIT_API_KEYS) },
+          eventsToday: { used: usage.eventsToday, max: cap(d.config.LIMIT_EVENTS_PER_DAY) },
+        };
+      },
+    }),
     defineRoute({
       method: 'POST',
       path: '/account/delete',

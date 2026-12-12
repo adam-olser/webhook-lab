@@ -107,6 +107,15 @@ export const apiKeyRow = z.object({
 });
 export const stats = z.object({ deliveries: z.record(z.string(), z.number()) });
 
+const amount = z.object({ used: z.number(), max: z.number().nullable() });
+export const usage = z.object({
+  unlimited: z.boolean(),
+  sources: amount,
+  endpoints: amount,
+  apiKeys: amount,
+  eventsToday: amount,
+});
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
