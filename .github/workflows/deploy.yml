@@ -107,7 +107,14 @@ jobs:
           $SSH "$TARGET" "TAG=$TAG bash -s" < deploy/deploy.sh
       - name: Smoke test
         id: smoke
-        run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}"
+        env:
+          URL: ${{ vars.PUBLIC_URL }}
+          # Optional: with both, a real event is sent through the public URL and its first attempt checked.
+          SMOKE_INGEST_KEY: ${{ secrets.SMOKE_INGEST_KEY }}
+          SMOKE_API_KEY: ${{ secrets.SMOKE_API_KEY }}
+        run: |
+          deploy/smoke.sh "$URL"
+          deploy/smoke-delivery.sh "$URL"
       - name: Roll back
         if: failure() && steps.smoke.outcome == 'failure'
         env:
