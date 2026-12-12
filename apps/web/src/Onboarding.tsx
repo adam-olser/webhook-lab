@@ -1,3 +1,4 @@
+import { CliHint } from './CliHint';
 import { useDemoSetup } from './demo-setup';
 import { useEndpoints, useSources } from './lookups';
 import { Link } from './navigation';
@@ -88,6 +89,7 @@ export function Onboarding() {
           )}
         </li>
       </ol>
+      <CliHint />
     </div>
   );
 }
