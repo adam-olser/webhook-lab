@@ -23,6 +23,17 @@ jobs:
       - run: pnpm format:check
       - run: pnpm knip
       - run: pnpm --filter @webhook-lab/web build
+      - run: pnpm --filter @webhook-lab/client build
+      - name: The client package holds only what it should
+        working-directory: packages/client
+        run: |
+          npm pack --dry-run --json | node -e '
+            const files = JSON.parse(require("fs").readFileSync(0, "utf8"))[0].files.map((f) => f.path);
+            const allowed = (p) => p.startsWith("dist/") || ["package.json", "README.md", "LICENSE"].includes(p);
+            const bad = files.filter((p) => !allowed(p));
+            const missing = ["dist/bin.js", "dist/index.js", "README.md", "LICENSE"].filter((p) => !files.includes(p));
+            if (bad.length > 0 || missing.length > 0) { console.error({ bad, missing }); process.exit(1); }
+            console.log(files.length + " files, as expected");'
       - run: docker compose --env-file deploy/production.env.example -f deploy/compose.prod.yml config -q
       - run: docker compose --env-file deploy/production.env.example --env-file deploy/production-1gb.env.example -f deploy/compose.prod.yml config -q
       - run: docker run --rm -e DOMAIN=example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
