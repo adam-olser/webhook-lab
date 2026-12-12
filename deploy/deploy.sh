@@ -12,6 +12,13 @@ up() { dc up -d --wait --wait-timeout 300 --remove-orphans; }
 reload_caddy() {
   dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile || echo 'caddy reload failed, keeping the old config' >&2
 }
+# A bare `docker compose up` run by hand has no TAG and would start the stale local `:latest`. Writing
+# the deployed tag into .env makes it start the same version the deploy installed.
+pin_tag() {
+  { grep -v '^TAG=' .env || true; echo "TAG=$1"; } > .env.new
+  cat .env.new > .env # not mv: keep the file's owner and mode
+  rm .env.new
+}
 
 current=$(cat .deployed-tag 2>/dev/null || true)
 previous=$(cat .previous-tag 2>/dev/null || true)
@@ -22,6 +29,7 @@ if [ "${1:-}" = rollback ]; then
   dc pull
   reload_caddy
   up
+  pin_tag "$previous"
   echo "$previous" > .deployed-tag
   echo "$current" > .previous-tag
   exit 0
@@ -35,6 +43,7 @@ if up; then
   # Keep the last two distinct tags: redeploying the same tag must not erase the rollback target.
   [ "$current" = "$TAG" ] || echo "$current" > .previous-tag
   echo "$TAG" > .deployed-tag
+  pin_tag "$TAG"
   docker image prune -f > /dev/null
   exit 0
 fi
@@ -43,6 +52,6 @@ echo "deploy of $TAG failed" >&2
 dc logs --tail 40 migrate api worker >&2 || true
 if [ -n "$current" ] && [ "$current" != "$TAG" ]; then
   echo "rolling back to $current" >&2
-  TAG=$current up || echo 'rollback did not come up either' >&2
+  if TAG=$current up; then pin_tag "$current"; else echo 'rollback did not come up either' >&2; fi
 fi
 exit 1

@@ -96,14 +96,14 @@ cd /opt/webhook-lab
 
 `--new-user` is needed only the first time: it creates your user. Afterwards leave it off, so a mistyped email is refused instead of silently creating a second, empty user. The key is shown once; keep it in a password manager.
 
-Open `https://<name>.duckdns.org/events` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo`. It verifies the delivery's signature with that endpoint's own secret and answers `200`, or `401` if the signature does not check out. About one delivery in five gets a `503` on its first two attempts, so retries and a recovery show up on the dashboard. It never logs or stores the body (`apps/api/src/demo-receiver.ts`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `TAG=$(cat .deployed-tag) docker compose --env-file .env -f compose.prod.yml up -d`.
+Open `https://<name>.duckdns.org/events` and paste the key. Create a source, and an endpoint with a public `https` URL (private destinations are refused in production). For a demo, use the built-in receiver: `https://<name>.duckdns.org/hooks/demo`. It verifies the delivery's signature with that endpoint's own secret and answers `200`, or `401` if the signature does not check out. About one delivery in five gets a `503` on its first two attempts, so retries and a recovery show up on the dashboard. It never logs or stores the body (`apps/api/src/demo-receiver.ts`). To show a source on the public page, put its id in `PUBLIC_SOURCE_IDS` in `.env` and `docker compose --env-file .env -f compose.prod.yml up -d`.
 
 ### 5b. Sign in with GitHub (optional)
 
 Replaces pasting a key into the page. The design and the reasons are in [ADR 15](decisions/0015-dashboard-login-with-github-and-session-cookies.md); everything below is reversible by configuration alone.
 
 1. **Create the OAuth app** (GitHub, Settings, Developer settings, OAuth Apps, New). Homepage `https://<name>.duckdns.org`. Callback URL exactly `https://<name>.duckdns.org/api/v1/auth/github/callback`, and **turn wildcard redirect matching off**. Request no scopes. Generate a client secret.
-2. **Configure the server.** In `/opt/webhook-lab/.env` set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL=https://<name>.duckdns.org` (all three, or none), then `TAG=$(cat .deployed-tag) docker compose --env-file .env -f compose.prod.yml up -d`. Keep the `TAG=$(cat .deployed-tag)` prefix whenever you run compose by hand: without it compose starts the stale local `:latest` image, not the version the deploy installed. Nobody can sign in yet: no GitHub account is linked.
+2. **Configure the server.** In `/opt/webhook-lab/.env` set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `PUBLIC_URL=https://<name>.duckdns.org` (all three, or none), then `docker compose --env-file .env -f compose.prod.yml up -d`. Every deploy writes the deployed `TAG` into `.env`, so a hand-run compose starts the same version. (A server last deployed before that change has `TAG=latest` there, and `latest` can be stale: prefix the command with `TAG=$(cat .deployed-tag)` once.) Nobody can sign in yet: no GitHub account is linked.
 3. **Link your account** (once, on the server). Find your numeric id (`https://api.github.com/users/<login>`, field `id`), then:
    ```bash
    ./link-github.sh <your-email> <github-numeric-id>
@@ -124,6 +124,10 @@ API keys keep working throughout, for scripts and `curl`. The dashboard's **Acce
 | Another person needs their own dashboard | `./create-key.sh <their-email> --new-user`, then `./link-github.sh <their-email> <their-github-id>`. They see only their own data. |
 
 **Rollback at any step:** unset the three GitHub variables, or set `ALLOW_KEY_LOGIN=true`. The new tables are additive and harmless when unused.
+
+### Open sign-up (optional)
+
+By default only GitHub accounts you linked can sign in. To let anyone make an account, add `SIGNUP=open` to `.env` and run `docker compose --env-file .env -f compose.prod.yml up -d` in `/opt/webhook-lab`. Each new account is limited (`LIMIT_*`: 5 sources, 5 endpoints, 5 API keys, 1000 events a day, 7 days of history). Also in `.env`, with their defaults: `SIGNUP_MIN_ACCOUNT_AGE_DAYS=30` (the GitHub account must be at least that old), `SIGNUP_MAX_ACCOUNTS=200` and `SIGNUP_PER_ADDRESS_PER_HOUR=5`. A successful sign-up simply signs the person in. A refusal lands on `/events?login=<reason>`, which the sign-in screen explains: `new` (GitHub account too young), `full` (account cap reached), `busy` (too many from one address), `denied` (not allowed to sign in), `failed` (GitHub's reply could not be used). Check the setting took effect with `docker compose --env-file .env -f compose.prod.yml exec api printenv SIGNUP`. To close it again, set `SIGNUP=closed`; existing accounts keep working.
 
 ### 6. Backups
 
