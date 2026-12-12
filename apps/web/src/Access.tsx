@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { api, friendlyError, apiKeyRow, sessionRow } from './api';
 import { CliApproval } from './CliApproval';
 import { DeleteAccount } from './DeleteAccount';
+import { Usage } from './Usage';
 import { useSignOut } from './session';
 import { useToast } from './toast';
 import { Copy, Empty, LoadError, Rel, Skeleton } from './ui';
@@ -53,6 +54,7 @@ export function Access() {
 
   return (
     <div className="stack">
+      <Usage />
       <section>
         <h2 className="section-title">Sessions</h2>
         {sessions.isError && <LoadError error={sessions.error} what="sessions" />}

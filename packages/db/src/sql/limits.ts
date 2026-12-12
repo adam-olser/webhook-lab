@@ -61,3 +61,29 @@ export async function dailyEventsAllowed(
   );
   return row?.ok ?? false;
 }
+
+const usageRow = z.object({
+  unlimited: z.boolean(),
+  sources: z.coerce.number(),
+  endpoints: z.coerce.number(),
+  apiKeys: z.coerce.number(),
+  eventsToday: z.coerce.number(),
+});
+export type Usage = z.infer<typeof usageRow>;
+
+/** What the account has now, counted the same way the caps are, for the dashboard to show. */
+export async function accountUsage(db: Queryable, userId: string): Promise<Usage | undefined> {
+  const [row] = await select(
+    db,
+    usageRow,
+    `SELECT u.unlimited,
+            (${COUNTED.sources}) AS sources,
+            (${COUNTED.endpoints}) AS endpoints,
+            (${COUNTED.api_keys}) AS "apiKeys",
+            (SELECT count(*) FROM events e JOIN sources s ON s.id = e.source_id
+              WHERE s.user_id = u.id AND e.received_at > now() - interval '24 hours') AS "eventsToday"
+       FROM users u WHERE u.id = $1`,
+    [userId],
+  );
+  return row;
+}
