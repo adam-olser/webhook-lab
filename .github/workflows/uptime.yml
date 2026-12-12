@@ -1,0 +1,23 @@
+name: uptime
+
+# Is the public service answering? A failed run is emailed to whoever last edited this schedule, so an
+# outage reaches the owner without any outside account. GitHub may start a scheduled run several minutes
+# late, so this finds an outage within about ten minutes, not seconds. Free on a public repository.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    # Off until the server exists, like the deploy: needs the PUBLIC_URL repository variable.
+    if: ${{ vars.PUBLIC_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: deploy/uptime-check.sh, sparse-checkout-cone-mode: false }
+      - run: deploy/uptime-check.sh "$URL"
+        env: { URL: '${{ vars.PUBLIC_URL }}' }

@@ -94,3 +94,25 @@ Sign the exact bytes you send. Re-serialising the JSON after signing changes the
 ### Duplicates
 
 For a signed source the `webhook-id` identifies the event: sending the same id again returns `200` and creates nothing, so it is safe to retry a send. For an unsigned source nothing a sender supplies can mark an event as a duplicate.
+
+### Retrying a send
+
+Retry when the request fails on the network, or when the answer is `429`, `502`, `503` or `504`. A `502` or `503` can happen for a few seconds while the service restarts for an update; waiting and trying again works. Do not retry any other `4xx`: the request itself is wrong and will fail the same way.
+
+Wait longer after each failure (1 s, 2 s, 4 s, up to about a minute), give up after a handful of tries, and honour a `Retry-After` header when there is one. Keep the same `webhook-id` on every try and sign each try afresh, so a retry that arrives after the first one succeeded returns `200` and creates nothing. For an unsigned source a retry that follows a lost answer can store the event twice, so sign the source if you cannot afford that.
+
+```js
+async function send(url, init, tries = 5) {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(url, init());
+      if (![429, 502, 503, 504].includes(res.status) || i + 1 >= tries) return res;
+    } catch (e) {
+      if (i + 1 >= tries) throw e;
+    }
+    await new Promise((r) => setTimeout(r, Math.min(2 ** i * 1000, 60_000)));
+  }
+}
+```
+
+`init` is a function so each try is signed with a fresh timestamp.
