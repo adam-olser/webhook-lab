@@ -129,6 +129,11 @@ API keys keep working throughout, for scripts and `curl`. The dashboard's **Acce
 
 By default only GitHub accounts you linked can sign in. To let anyone make an account, add `SIGNUP=open` to `.env` and run `docker compose --env-file .env -f compose.prod.yml up -d` in `/opt/webhook-lab`. Each new account is limited (`LIMIT_*`: 5 sources, 5 endpoints, 5 API keys, 1000 events a day, 7 days of history). Also in `.env`, with their defaults: `SIGNUP_MIN_ACCOUNT_AGE_DAYS=30` (the GitHub account must be at least that old), `SIGNUP_MAX_ACCOUNTS=200` and `SIGNUP_PER_ADDRESS_PER_HOUR=5`. A successful sign-up simply signs the person in. A refusal lands on `/events?login=<reason>`, which the sign-in screen explains: `new` (GitHub account too young), `full` (account cap reached), `busy` (too many from one address), `denied` (not allowed to sign in), `failed` (GitHub's reply could not be used). Check the setting took effect with `docker compose --env-file .env -f compose.prod.yml exec api printenv SIGNUP`. To close it again, set `SIGNUP=closed`; existing accounts keep working.
 
+### Watching it
+
+- **Is it up?** `.github/workflows/uptime.yml` checks `/api/v1/health/ready` every ten minutes (it tries four times, 20 s apart, before it fails). A failed run is emailed by GitHub to the person who last edited the schedule. Check *Settings, Notifications* on that account if no mail comes. It uses the `PUBLIC_URL` repository variable.
+- **Why is it slow?** On the VM, from `/opt/webhook-lab`, run `./diagnose.sh` and read the memory, swap and restart lines. It prints no secrets. A container with `oom_killed=true` or a swap that is always full means the machine is out of memory: lower `NODE_OPTIONS=--max-old-space-size` in `.env`, or add a swap file, before looking anywhere else.
+
 ### 6. Backups
 
 ```bash
