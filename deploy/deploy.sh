@@ -4,7 +4,9 @@
 # for health; migrations run first as a one-off. A failed start goes back to the previous tag.
 set -euo pipefail
 cd "${DEPLOY_DIR:-/opt/webhook-lab}"
-dc() { docker compose --env-file .env -f compose.prod.yml "$@"; }
+# stdin from /dev/null: CI pipes this script into `bash -s`, so a command that reads stdin (compose exec
+# does) would swallow the rest of the script, and the deploy would end early and still report success.
+dc() { docker compose --env-file .env -f compose.prod.yml "$@" < /dev/null; }
 up() { dc up -d --wait --wait-timeout 300 --remove-orphans; }
 # Caddy bind-mounts the Caddyfile, so `up` alone never notices a change. Reload before `up`: the api
 # restart is what the new config (retries while it is down) has to cover. A bad file fails the reload
