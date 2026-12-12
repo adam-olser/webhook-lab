@@ -26,4 +26,8 @@ spec=$(curl -fsS "$base/api/v1/openapi.json") || { echo 'openapi request failed'
 # Unauthenticated management calls must be refused.
 code=$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/sources")
 [ "$code" = 401 ] || { echo "GET /sources without a key returned $code, expected 401" >&2; exit 1; }
+# The demo receiver is the target of the one-click demo. An unsigned request must be refused (401), not
+# answered with a 404 from a build that does not have the route.
+demo=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' "$base/hooks/demo")
+[ "$demo" = 401 ] || { echo "POST /hooks/demo unsigned returned $demo, expected 401" >&2; exit 1; }
 echo "smoke ok: $base"

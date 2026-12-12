@@ -134,6 +134,10 @@ By default only GitHub accounts you linked can sign in. To let anyone make an ac
 - **Is it up?** `.github/workflows/uptime.yml` checks `/api/v1/health/ready` every ten minutes (it tries four times, 20 s apart, before it fails). A failed run is emailed by GitHub to the person who last edited the schedule. Check *Settings, Notifications* on that account if no mail comes. It uses the `PUBLIC_URL` repository variable.
 - **Why is it slow?** On the VM, from `/opt/webhook-lab`, run `./diagnose.sh` and read the memory, swap and restart lines. It prints no secrets. A container with `oom_killed=true` or a swap that is always full means the machine is out of memory: lower `NODE_OPTIONS=--max-old-space-size` in `.env`, or add a swap file, before looking anywhere else.
 
+### Delivery smoke test (optional)
+
+Every deploy already checks the pages, the API and that `/hooks/demo` answers `401` to an unsigned request. To also send a real event through the public URL after each deploy: in the dashboard create a source `smoke`, an endpoint `https://<name>.duckdns.org/hooks/demo`, and subscribe it; create an API key named `smoke`. Put the source's ingest key in the `production` environment as the secret `SMOKE_INGEST_KEY` and the API key as `SMOKE_API_KEY`. The test sends one event, waits up to 60 s for the first attempt, and passes when that attempt got a 2xx or the demo receiver's deliberate 503. A `404` or `401` there fails the deploy and rolls it back. Without both secrets the step does nothing. Each run adds one event to that account.
+
 ### 6. Backups
 
 ```bash
