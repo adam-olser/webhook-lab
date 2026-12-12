@@ -47,6 +47,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq age rclone
       - run: deploy/test-backup.sh
       - run: deploy/test-smoke-delivery.sh
+      - run: deploy/test-deploy.sh
 
   architecture:
     runs-on: ubuntu-latest
