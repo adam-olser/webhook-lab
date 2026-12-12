@@ -165,3 +165,17 @@ A free instance can be stopped, reclaimed or lose its disk. Recovery is this doc
 - **One server, one copy of the data.** Backups go to a different provider (R2) and are encrypted before they leave the VM; the private key is only useful to whoever holds it, so keep it.
 - **Trust in the proxy.** `TRUST_PROXY=true` is only safe because nothing but Caddy can reach the api. Do not publish port 3000.
 - **Not covered by CI:** real certificate issuance, the SSH transport, R2 credentials, cron on the VM. The first deploy is the test for those.
+
+## Releasing the client package
+
+`@webhook-lab/client` (in `packages/client`) is published to npm by `.github/workflows/publish-client.yml` when a tag `client-v<version>` is pushed. npm trusts the workflow itself (trusted publishing), so no token is stored in GitHub, and the package gets a provenance badge.
+
+One-time setup, by the owner:
+
+1. Make an npm account and turn on two-factor authentication.
+2. Claim the name. Try an organisation called `webhook-lab` (npm, *Add Organization*, the free plan). If it is taken, change `name` in `packages/client/package.json` to `webhook-lab-client` (no organisation needed) and update the commands in `apps/web/docs/08-client-package.md`, `apps/web/src/CliHint.tsx` and the README.
+3. Add the trusted publisher: on the package's page on npmjs.com, *Settings, Trusted Publisher, GitHub Actions*; repository `adam-olser/webhook-lab`, workflow file `publish-client.yml`, no environment. If npm will not let you do this before the package exists, publish `0.1.0` once by hand (`cd packages/client && pnpm build && npm publish --access public`), then add the publisher; every later release goes through the workflow.
+
+To release: set the new `version` in `packages/client/package.json`, merge it, then `git tag client-v<version> && git push origin client-v<version>`. The workflow refuses a tag that does not match the version, runs the client's tests, builds, and publishes. After the first release set `CLIENT_PUBLISHED = true` in `apps/web/src/CliHint.tsx` so the dashboard starts pointing new accounts at the command line.
+
+CI checks on every pull request that the package would contain only `dist/`, `package.json`, `README.md` and `LICENSE`.

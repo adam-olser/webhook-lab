@@ -1,0 +1,37 @@
+name: publish-client
+
+# Publishes @webhook-lab/client to npm when a tag `client-v<version>` is pushed, for example
+# `git tag client-v0.1.0 && git push origin client-v0.1.0`. npm trusts this repository and workflow
+# (trusted publishing), so there is no token to store or leak, and the package carries provenance.
+on:
+  push:
+    tags: ['client-v*']
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # the proof npm checks, in place of a token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - name: The tag must match the version in package.json
+        run: |
+          version=$(node -p "require('./packages/client/package.json').version")
+          [ "client-v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match version $version" >&2; exit 1; }
+      - run: pnpm vitest run --project unit packages/client
+      - run: pnpm --filter @webhook-lab/client build
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: npm install --global npm@^11.5.1
+      - run: npm publish
+        working-directory: packages/client

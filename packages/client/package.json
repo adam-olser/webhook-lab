@@ -3,6 +3,19 @@
   "version": "0.1.0",
   "description": "Send events to Webhook Lab, check the signature of what it delivers, and sign in from the command line.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adam-olser/webhook-lab.git",
+    "directory": "packages/client"
+  },
+  "homepage": "https://github.com/adam-olser/webhook-lab/tree/main/packages/client#readme",
+  "keywords": [
+    "webhook",
+    "webhooks",
+    "standard-webhooks",
+    "signature",
+    "cli"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -23,5 +36,9 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }
