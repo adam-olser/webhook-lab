@@ -12,6 +12,7 @@ import { Link, navigate, useRoute, useSearch } from './navigation';
 import { routeHref } from './router';
 import type { DeliveryStatus } from './explorer-model';
 import { parseDeliveries, writeDeliveries } from './url-state';
+import { AttentionBanner } from './AttentionBanner';
 import { AdminShell } from './Shell';
 import { Showcase } from './Showcase';
 import { LOGIN_NOTICE, SignIn } from './SignIn';
@@ -96,6 +97,7 @@ export function App() {
         account={auth.email}
         avatarUrl={auth.avatarUrl}
       >
+        <AttentionBanner />
         <StatsBar active={tab === 'Deliveries' ? status : undefined} onPick={setStatus} />
         {tab === 'Events' && <Events />}
         {tab === 'Deliveries' && <Deliveries />}

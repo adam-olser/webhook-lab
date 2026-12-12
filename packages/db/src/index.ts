@@ -8,6 +8,7 @@ export * from './sql/inspection';
 export * from './sql/explorer';
 export * from './sql/outbox';
 export * from './sql/api-keys';
+export * from './sql/attention';
 export * from './sql/limits';
 export * from './sql/accounts';
 export * from './sql/signup';

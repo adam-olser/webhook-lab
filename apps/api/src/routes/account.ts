@@ -1,5 +1,5 @@
 import { AppError, type Config } from '@webhook-lab/core';
-import { accountUsage, deleteAccount, withTx } from '@webhook-lab/db';
+import { accountUsage, deleteAccount, endpointsNeedingAttention, withTx } from '@webhook-lab/db';
 import type pg from 'pg';
 import { z } from 'zod';
 import { defineRoute, type Route } from '../route';
@@ -40,6 +40,19 @@ export function accountRoutes(d: {
           eventsToday: { used: usage.eventsToday, max: cap(d.config.LIMIT_EVENTS_PER_DAY) },
         };
       },
+    }),
+    defineRoute({
+      method: 'GET',
+      path: '/account/attention',
+      summary: 'Endpoints that were turned off by the service or keep failing',
+      response: z.object({
+        endpoints: z.array(
+          z.object({ id: z.string(), name: z.string(), reason: z.enum(['disabled', 'failing']) }),
+        ),
+      }),
+      handler: async ({ userId }) => ({
+        endpoints: await endpointsNeedingAttention(d.pool, userId),
+      }),
     }),
     defineRoute({
       method: 'POST',
