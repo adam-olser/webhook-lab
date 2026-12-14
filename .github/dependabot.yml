@@ -9,6 +9,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      # CodeQL fails unless init and analyze run the same version, so they must move together.
+      codeql: { patterns: ['github/codeql-action*'] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
