@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { signWebhook, verifyWebhook } from './standard-webhooks';
 
@@ -66,8 +66,8 @@ describe('standard webhooks', () => {
       verifyWebhook({ secrets: [vector.secret], headers: {}, body: Buffer.from(''), nowSec: 0 }),
     ).toEqual({ ok: false, reason: 'missing_headers' });
   });
-  it('round-trips and rejects any single-byte mutation (property)', () => {
-    fc.assert(
+  it('round-trips and rejects any single-byte mutation (property)', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ minLength: 1, maxLength: 64 }), fc.nat(63), (bytes, i) => {
         const body = Buffer.from(bytes);
         const sig = signWebhook(vector.secret, vector.id, 1000, body);

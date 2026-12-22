@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { deviceLabel } from './device-label';
 
@@ -59,10 +59,10 @@ describe('deviceLabel', () => {
     expect(deviceLabel('Chrome/124.0.0.0')).toBe('Chrome');
   });
 
-  it('only ever returns a label from its own small vocabulary, never the input', () => {
+  it('only ever returns a label from its own small vocabulary, never the input', async () => {
     const allowed =
       /^(Unknown device|(Safari|Chrome|Firefox|Edge|Opera|Unknown browser)( on (macOS|Windows|Linux|iOS|Android|ChromeOS))?)$/;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string({ maxLength: 400 }), (input) => {
         const label = deviceLabel(input);
         expect(label.length).toBeLessThanOrEqual(60);

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -79,8 +79,8 @@ describe('oauth state and its cookie', () => {
     expect(parseOauthCookie(value)).toBeUndefined();
   });
 
-  it('never accepts a value with other than exactly two base64url parts', () => {
-    fc.assert(
+  it('never accepts a value with other than exactly two base64url parts', async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 120 }), (value) => {
         const parsed = parseOauthCookie(value);
         expect(

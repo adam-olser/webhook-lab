@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { decideDemoReceipt, isFlaky, FLAKY_ATTEMPTS } from './demo-receipt';
 
@@ -30,8 +30,8 @@ describe('decideDemoReceipt', () => {
     expect(FLAKY_ATTEMPTS).toBe(2);
   });
 
-  it('flakes about one delivery in five, and always settles by the third attempt', () => {
-    fc.assert(
+  it('flakes about one delivery in five, and always settles by the third attempt', async () => {
+    await fc.assert(
       fc.property(uuid, fc.integer({ min: FLAKY_ATTEMPTS + 1, max: 8 }), (deliveryId, attempt) => {
         expect(decideDemoReceipt({ deliveryId, attempt, verified: true }).status).toBe(200);
       }),
@@ -57,8 +57,8 @@ describe('decideDemoReceipt', () => {
     expect(share).toBeLessThan(0.3);
   });
 
-  it('decides the same way every time for the same delivery', () => {
-    fc.assert(
+  it('decides the same way every time for the same delivery', async () => {
+    await fc.assert(
       fc.property(uuid, fc.integer({ min: 1, max: 8 }), (deliveryId, attempt) => {
         const a = decideDemoReceipt({ deliveryId, attempt, verified: true });
         expect(decideDemoReceipt({ deliveryId, attempt, verified: true })).toEqual(a);
