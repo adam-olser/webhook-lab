@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { hasCsrfHeader, isSameOrigin } from './csrf';
 
@@ -34,8 +34,8 @@ describe('isSameOrigin', () => {
     expect(isSameOrigin(PUBLIC, 'nope')).toBe(false);
   });
 
-  it('never accepts an origin other than the configured one', () => {
-    fc.assert(
+  it('never accepts an origin other than the configured one', async () => {
+    await fc.assert(
       fc.property(fc.webUrl(), (url) => {
         fc.pre(new URL(url).origin !== PUBLIC);
         expect(isSameOrigin(url, PUBLIC)).toBe(false);

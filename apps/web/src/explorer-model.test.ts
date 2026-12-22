@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   barModel,
@@ -103,8 +103,8 @@ describe('barModel', () => {
     expect(bar?.segments).toEqual([expect.objectContaining({ kind: 'other', count: 3 })]);
   });
 
-  it('never gives a segment a negative height or a bar more than the chart height plus rounding', () => {
-    fc.assert(
+  it('never gives a segment a negative height or a bar more than the chart height plus rounding', async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.record({

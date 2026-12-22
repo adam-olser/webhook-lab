@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isBlockedIp } from './ip-policy';
 
@@ -41,8 +41,8 @@ describe('isBlockedIp', () => {
     expect(isBlockedIp(ip)).toBe(false);
   });
 
-  it('blocks every address in 10.0.0.0/8 and 127.0.0.0/8 (property)', () => {
-    fc.assert(
+  it('blocks every address in 10.0.0.0/8 and 127.0.0.0/8 (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 255 }),
         fc.integer({ min: 0, max: 255 }),

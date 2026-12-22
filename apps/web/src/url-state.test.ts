@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { RESULTS, WINDOW_KEYS } from './explorer-model';
 import {
@@ -115,8 +115,8 @@ describe('round trip', () => {
     results: fc.uniqueArray(fc.constantFrom(...RESULTS), { maxLength: 6 }),
   });
 
-  it('reads back whatever it writes', () => {
-    fc.assert(
+  it('reads back whatever it writes', async () => {
+    await fc.assert(
       fc.property(view, selection, (v, s) => {
         const state: ExplorerState = { view: v, selection: s };
         expect(parseExplorer(writeExplorer(state))).toEqual(state);
@@ -162,7 +162,7 @@ describe('deliveries', () => {
     );
   });
 
-  it('reads back whatever it writes', () => {
+  it('reads back whatever it writes', async () => {
     const view = fc.oneof(
       fc.record({ window: fc.constantFrom(...WINDOW_KEYS) }),
       fc.constant({ range: { from: FROM, to: TO } }),
@@ -175,7 +175,7 @@ describe('deliveries', () => {
       'failed',
       'cancelled',
     );
-    fc.assert(
+    await fc.assert(
       fc.property(view, status, (v, st) => {
         const state: DeliveriesState = { view: v, status: st };
         expect(parseDeliveries(writeDeliveries(state))).toEqual(state);

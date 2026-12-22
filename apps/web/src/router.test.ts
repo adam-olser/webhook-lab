@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { legacyHashTarget, PAGES, parseRoute, routeHref, type Route } from './router';
 
@@ -55,7 +55,7 @@ describe('routeHref', () => {
     expect(routeHref({ name: 'app', page: 'Events', eventId: 'x y' })).toBe('/events/x%20y');
   });
 
-  it('reads back what it writes, for any page and any event id', () => {
+  it('reads back what it writes, for any page and any event id', async () => {
     const route = fc.oneof(
       fc.constant<Route>({ name: 'showcase' }),
       fc.record({
@@ -68,7 +68,7 @@ describe('routeHref', () => {
         eventId: fc.string({ minLength: 1, maxLength: 40 }),
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(route, (r) => {
         expect(parseRoute(routeHref(r))).toEqual(r);
       }),

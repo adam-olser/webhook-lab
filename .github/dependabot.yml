@@ -3,6 +3,8 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    # Without this, dev-dependency bumps say build(deps-dev), outside the closed scope list.
+    commit-message: { prefix: 'build(deps)' }
     open-pull-requests-limit: 5
     groups:
       minor-and-patch: { update-types: [minor, patch] }

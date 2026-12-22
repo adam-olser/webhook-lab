@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { backoffMs, nominalBackoffMs, type RetryPolicy } from './retry-policy';
 
@@ -15,8 +15,8 @@ describe('backoff', () => {
     expect(nominalBackoffMs(20, policy)).toBe(policy.capMs);
   });
 
-  it('jittered delay stays within [0.8 x nominal, nominal] and never above the cap', () => {
-    fc.assert(
+  it('jittered delay stays within [0.8 x nominal, nominal] and never above the cap', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 40 }),
         fc.double({ min: 0, max: 1, noNaN: true }),

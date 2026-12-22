@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_BUCKETS, pickBucketSeconds } from './time-buckets';
 
@@ -15,16 +15,16 @@ describe('pickBucketSeconds', () => {
     expect(pickBucketSeconds(range)).toBe(step);
   });
 
-  it('never draws more than the maximum number of bars, up to a month', () => {
-    fc.assert(
+  it('never draws more than the maximum number of bars, up to a month', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 31 * 24 * H }), (range) => {
         expect(Math.ceil(range / pickBucketSeconds(range))).toBeLessThanOrEqual(MAX_BUCKETS);
       }),
     );
   });
 
-  it('never picks a step under a minute, and a longer range never gets a finer step', () => {
-    fc.assert(
+  it('never picks a step under a minute, and a longer range never gets a finer step', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 31 * 24 * H }),
         fc.integer({ min: 1, max: 31 * 24 * H }),

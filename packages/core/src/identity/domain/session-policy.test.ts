@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { SESSION, sessionState, shouldTouch } from './session-policy';
 
@@ -41,8 +41,8 @@ describe('sessionState', () => {
     expect(sessionState(live, 40 * DAY)).toBe('expired_absolute');
   });
 
-  it('once it is not active it never becomes active again as time passes', () => {
-    fc.assert(
+  it('once it is not active it never becomes active again as time passes', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 40 * DAY }),
         fc.integer({ min: 0, max: 40 * DAY }),

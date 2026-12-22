@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { decideAfterAttempt, decideReplay } from './delivery';
 import type { Outcome } from './outcome';
@@ -40,8 +40,8 @@ describe('decideAfterAttempt', () => {
       deactivateEndpoint: true,
     });
   });
-  it('never schedules a retry once the limit is reached (property)', () => {
-    fc.assert(
+  it('never schedules a retry once the limit is reached (property)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 20 }), fc.integer({ min: 1, max: 20 }), (c, l) => {
         fc.pre(c <= l);
         const d = decide({ type: 'Retryable' }, c, l);
